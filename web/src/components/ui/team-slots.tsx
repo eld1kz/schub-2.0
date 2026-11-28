@@ -19,7 +19,7 @@ export type Slot = {
 // A slot that's filled while it's on screen drops its photo into place; nothing animates on load.
 // `lg` is the team page's: a grid, with each member's name and `details` under their slot.
 // `wrapMember` puts a filled slot in a link (the app's TeamRowSlots).
-const name = (s: Slot) => (s.member?.you ? "You" : s.member?.name || "Unnamed");
+const name = (s: Slot) => (s.member?.you ? "You" : s.member ? s.member.name || "Unnamed" : "Unavailable");
 
 export function TeamSlots({ slots, size = "sm", closed = false, wrapMember }: {
   slots: Slot[];

@@ -60,7 +60,8 @@ insert into auth.users (
 select '00000000-0000-0000-0000-000000000000', pg_temp.fake_id(n), 'authenticated', 'authenticated',
        format('student%s@schub.test', lpad(n::text, 2, '0')),
        extensions.crypt('password123', extensions.gen_salt('bf')), now(),
-       '{"provider":"email","providers":["email"]}', jsonb_build_object('name', name), now(), now(),
+       -- Older than 7 days, so their reports count toward hiding an event (moderation.sql)
+  '{"provider":"email","providers":["email"]}', jsonb_build_object('name', name), now() - interval '9 days', now(),
        '', '', '', '', '', '', '', ''
 from fake_students;
 
@@ -117,6 +118,9 @@ from (values
 where p.id = pg_temp.fake_id(w.n);
 
 insert into admins (user_id) values (pg_temp.fake_id(20));
+
+-- What the local app sends to count a visit (VISIT_SECRET in scripts/db-local.sh)
+insert into app_secrets (name, value) values ('visits', 'local-visit-secret');
 
 -- The admin's authenticator app (admin.sql: admins need a second factor). Tests make its codes from this secret.
 insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)

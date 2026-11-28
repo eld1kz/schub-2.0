@@ -388,7 +388,7 @@ export async function searchPeople(query: string): Promise<PersonResult[]> {
   if (q.length < 2) return [];
   const { data: candidates } = await supabase.rpc("tag_candidates");
   const ids = ((candidates ?? []) as { id: string }[]).map((c) => c.id);
-  const { data } = await supabase.from("profiles").select("id, name, avatar_url, headline").ilike("name", containing(q)).in("id", ids).order("name").limit(6);
+  const { data } = await supabase.from("profiles").select("id, name, avatar_url, headline").ilike("name", containing(q)).in("id", ids).is("hidden_at", null).order("name").limit(6);
   return data ?? [];
 }
 
@@ -640,7 +640,7 @@ export async function deleteOpportunity(id: string) {
 }
 
 // "Report" on a profile, team or event page. The database refuses yourself, your own team, and a second report
-// of the same thing; 3 open reports hide an event until an admin looks (supabase/admin.sql).
+// of the same thing, and more than 20 a day; enough open reports hide an event until an admin looks (supabase/moderation.sql).
 export async function report(kind: ReportKind, targetId: string, formData: FormData) {
   const { supabase } = await requireMember();
   const reason = field(formData, "reason");
@@ -709,7 +709,8 @@ export async function createTeam(formData: FormData) {
     const { error: entryError } = await supabase.from("team_entries").insert({ team_id: data.id, opportunity_id: opportunityId });
     if (entryError) {
       await supabase.from("teams").delete().eq("id", data.id);
-      return fail("That event isn't taking teams any more. Pick another one.");
+      // The daily cap (supabase/moderation.sql)
+      return fail(entryError.message.includes("a day") ? entryError.message : "That event isn't taking teams any more. Pick another one.");
     }
   }
   revalidatePath("/", "layout");
@@ -770,6 +771,8 @@ export async function enterTeam(opportunityId: string, formData: FormData): Prom
   const { error } = await supabase.from("team_entries").insert({ team_id: teamId, opportunity_id: opportunityId });
   if (error) {
     if (error.code === "23505") return { error: "This team is already entered.", field: "team_id" };
+    // The daily cap (supabase/moderation.sql)
+    if (error.message.includes("a day")) return { error: error.message };
     return { error: error.code === "42501" ? "This event isn't taking teams any more." : "Couldn't enter the team. Try again." };
   }
   const changed = roles.length !== team.roles.length || roles.some((r) => !team.roles.includes(r));

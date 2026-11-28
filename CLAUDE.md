@@ -113,7 +113,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -121,8 +121,9 @@ Tables:
 - `profiles` — name, headline, university, graduation_year, bio, skills[], interests[],
   looking_for[], goals[], open_to_collaborate (the "Open to a team" switch: a green ring on avatars),
   wanted_roles[] (from `lib/roles.ts`), languages[], hours_per_week, work_mode, city (`lib/languages.ts`),
-  avatar_url, github, linkedin, website, telegram, email, hidden_at (set only by an admin; hidden profiles drop
-  out of every list and their page is not found for others)
+  avatar_url, github, linkedin, website, telegram, email, hidden_at (set only by an admin; row level security
+  shows a hidden profile, and everything of theirs, only to them and admins; their accepted memberships stay
+  readable, so the slot shows as taken with nobody in it; `moderation.sql`)
 - `experiences` — role, company, type, location, remote, start/end (1st of the month), description, skills[]
 - `projects` — the profile's portfolio
 - `connections` — sender_id, receiver_id, status (pending / accepted / declined)
@@ -138,24 +139,26 @@ Tables:
 - `link_fetches` — one row per "Fill from link" page read, 20 an hour per member; no one reads it
 - `opportunity_participants` — people looking for a team for an opportunity
 - `reports` — target_type (person / team / event), target_id, reporter_id, reason (lists in `lib/reports.ts`), note,
-  status (open / dismissed / actioned). One per person per target; not yourself or your own team. 3 open reports
-  hide a live event. Reporters read their own; only the admin functions change them (`admin.sql`)
+  status (open / dismissed / actioned). One per person per target; not yourself or your own team; 20 a day. 3 open
+  reports from accounts older than 7 days hide a live event, never a featured one. Reporters read their own; only
+  the admin functions change them, and `admin_restore` dismisses the open ones (`admin.sql`, `moderation.sql`)
 - `admins` — who is an admin; added and removed only in the SQL Editor (`fix_admin.sql`), never from the app
 - `admin_actions` — the audit log: admin_id, action, target_type, target_id, reason, details (before / after),
   created_at. Append-only for everyone, the service role included; written only by the `admin_*` functions
 - `suspensions` — user_id, reason. A suspended member reads but can't write: a restrictive policy on every
   table and on Storage. A new table needs the same three policies (the loop in `admin.sql`)
 - `visits` — per day, how often a team link was opened from a story image (`?ref=story`) or a shared link
-  (`?ref=link`); counts only, written by `count_visit()`, read only in `admin_overview()`
+  (`?ref=link`); counts only, written by `count_visit()`, which needs the secret in `app_secrets` (the app sends
+  `VISIT_SECRET`, server only; unset counts nothing), read only in `admin_overview()`
 - `teams` — owner, title, description, roles[] (new teams pick from `lib/roles.ts`; old
   ones keep typed-in roles), role_notes (jsonb, role → short note), languages[], work_mode. The owner edits all of
   those and title and description (`team-edit.sql`); filled roles stay, and removing a role declines its pending
   applications and invites with a notification. `opportunity_id` is old and unused by the app: events are in `team_entries`; drop it
   once the version using `team_entries` is deployed (`team-entries.sql` header). hidden_at: set only by an admin;
-  a hidden team drops out of lists, and only its owner, members and admins can open it
+  row level security shows a hidden team only to its owner, members and admins; it can't invite or be deleted
 - `team_entries` — team_id, opportunity_id (one per pair), status (going / registered / submitted / placed),
   created_at. Anyone reads; only the team's owner enters (live events that haven't ended), changes the status or
-  withdraws. Entering notifies accepted members (`team-entries.sql`)
+  withdraws. Entering notifies accepted members (`team-entries.sql`). 10 a day per owner (`moderation.sql`)
 - `team_applications` — one per person per team, for one role. direction 'application': the person applied and
   the owner accepts or declines; direction 'invite': the owner invited someone open to a team or a connection
   (10 a day), the invited person accepts or declines, and the owner can withdraw it while pending

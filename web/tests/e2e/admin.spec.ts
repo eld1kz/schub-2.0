@@ -14,7 +14,7 @@ const logCount = async () => (await service().from("admin_actions").select("id",
 
 test.afterEach(async () => {
   const db = service();
-  await db.from("profiles").update({ hidden_at: null }).eq("id", id(13));
+  await db.from("profiles").update({ hidden_at: null }).in("id", [id(7), id(8), id(13)]);
   await db.from("teams").update({ hidden_at: null }).eq("id", team5);
   await db.from("suspensions").delete().neq("user_id", id(20));
   await db.from("reports").update({ status: "open", resolved_at: null }).neq("status", "open");
@@ -236,3 +236,22 @@ test("opening a team page from a story image or a shared link counts a visit", a
   await expect.poll(() => count("story")).toBe(story + 1);
   await expect.poll(() => count("link")).toBe(link + 1);
 });
+
+test("hidden people leave their slots taken and empty, and their pages still open", async ({ page, request }) => {
+  // Students 07 (owner) and 08 (Backend) of team 2, which is in event 2
+  const team2 = "00000000-0000-4000-a000-000000000002";
+  const names = ((await service().from("profiles").select("name").in("id", [id(7), id(8)])).data ?? []).map((p) => p.name as string);
+  await service().from("profiles").update({ hidden_at: new Date().toISOString() }).in("id", [id(7), id(8)]);
+
+  await page.goto(`/teams/${team2}`);
+  const team = page.getByRole("region", { name: "Team", exact: true });
+  await expect(team.getByRole("list", { name: "3 of 3 slots filled" })).toBeVisible();
+  await expect(team.getByText("Unavailable")).toHaveCount(2);
+  for (const path of [`/teams/${team2}`, "/teams", "/opportunities/00000000-0000-4000-9000-000000000002"]) {
+    expect((await page.goto(path))?.status(), path).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    for (const name of names) await expect(page.getByText(name), `${name} on ${path}`).toHaveCount(0);
+  }
+  for (const image of ["story.png", "og.png"]) expect((await request.get(`/teams/${team2}/${image}`)).status(), image).toBe(200);
+});
+

@@ -6,6 +6,9 @@ import https from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 
 const maxRedirects = 5;
+// For a whole check or read, redirects included: the 5 seconds below only measure silence, so a page that
+// trickles in could otherwise hold the server for hours
+const timeLimit = 10_000;
 
 // The public internet only: not loopback, private networks, link-local (cloud metadata), carrier-grade NAT,
 // multicast or reserved ranges, in IPv4 or IPv6
@@ -33,7 +36,12 @@ export function isPublicAddress(address: string): boolean {
       const [high, low] = [parseInt(hex[1], 16), parseInt(hex[2], 16)];
       return isPublicAddress(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`);
     }
-    return !(ip === "::" || ip === "::1" || /^f[cd]/.test(ip) || /^fe[89ab]/.test(ip) || ip.startsWith("ff") || ip.startsWith("64:ff9b:") || ip.startsWith("2001:db8:"));
+    // Only global unicast (2000::/3): that leaves out loopback, unspecified, private, link-local, site-local,
+    // multicast and the forms that carry an IPv4 address. Inside it, not the tunnels (2001::/32 Teredo,
+    // 2002::/16 6to4) or the documentation range.
+    const [first, second] = ip.split(":").map((group) => parseInt(group || "0", 16));
+    if (first < 0x2000 || first > 0x3fff) return false;
+    return !(first === 0x2002 || (first === 0x2001 && (second === 0 || second === 0xdb8)));
   }
   return false;
 }
@@ -58,13 +66,13 @@ type Page = Hop & { contentType: string; body: string };
 const maxPageBytes = 1_000_000;
 
 // One request, no redirects followed: the status and where it points next. With `readBody`, a 200's body too
-// (up to maxPageBytes), as text.
-function request(url: URL, readBody: boolean): Promise<Page> {
+// (up to maxPageBytes), as text. `signal` closes it when the time is up.
+function request(url: URL, readBody: boolean, signal: AbortSignal): Promise<Page> {
   const client = url.protocol === "https:" ? https : http;
   return new Promise((resolve, reject) => {
     const req = client.request(
       url,
-      { method: "GET", lookup: safeLookup, timeout: 5000, headers: { "user-agent": "Mozilla/5.0 (Schub link check)", accept: "text/html" } },
+      { method: "GET", lookup: safeLookup, signal, timeout: 5000, headers: { "user-agent": "Mozilla/5.0 (Schub link check)", accept: "text/html" } },
       (response) => {
         const hop = { status: response.statusCode ?? 0, location: response.headers.location ?? null, contentType: response.headers["content-type"] ?? "" };
         if (!readBody || hop.status !== 200) {
@@ -93,8 +101,8 @@ function request(url: URL, readBody: boolean): Promise<Page> {
   });
 }
 
-const requestStatus = (url: URL): Promise<Hop> => request(url, false);
-const requestPage = (url: URL): Promise<Page> => request(url, true);
+const requestStatus = (url: URL, signal: AbortSignal): Promise<Hop> => request(url, false, signal);
+const requestPage = (url: URL, signal: AbortSignal): Promise<Page> => request(url, true, signal);
 
 // Only public websites: http(s), a dotted host name, never a raw IP address
 function allowed(url: URL) {
@@ -102,14 +110,18 @@ function allowed(url: URL) {
 }
 
 // Follows redirects one at a time, checking every hop again: the last answer, or null when a hop isn't allowed,
-// fails, or there are too many
-async function follow<T extends Hop>(url: string, send: (url: URL) => Promise<T>): Promise<T | null> {
+// fails, there are too many, or it all takes longer than `limit` milliseconds
+async function follow<T extends Hop>(url: string, send: (url: URL, signal: AbortSignal) => Promise<T>, limit: number): Promise<T | null> {
+  const signal = AbortSignal.timeout(limit);
+  const late = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  // Only heard while a request is waiting
+  late.catch(() => {});
   let current = URL.parse(url);
   for (let hop = 0; hop <= maxRedirects && current; hop++) {
     if (!allowed(current)) return null;
     let result: T;
     try {
-      result = await send(current);
+      result = await Promise.race([send(current, signal), late]);
     } catch {
       return null;
     }
@@ -124,13 +136,13 @@ async function follow<T extends Hop>(url: string, send: (url: URL) => Promise<T>
 
 // Rejects links that don't resolve, point somewhere private, or are gone (404/410). Sites that block bots
 // (403, 429) still count as working, since a person can open them. `send` is only replaced in tests.
-export async function linkWorks(url: string, send = requestStatus) {
-  const result = await follow(url, send);
+export async function linkWorks(url: string, send = requestStatus, limit = timeLimit) {
+  const result = await follow(url, send, limit);
   return result !== null && result.status !== 404 && result.status !== 410;
 }
 
 // The HTML of a public page, with the same protections, or null when it doesn't open as HTML. For "Fill from link".
-export async function fetchPage(url: string, send = requestPage) {
-  const page = await follow(url, send);
+export async function fetchPage(url: string, send = requestPage, limit = timeLimit) {
+  const page = await follow(url, send, limit);
   return page && page.status === 200 && /html/i.test(page.contentType) ? page.body : null;
 }

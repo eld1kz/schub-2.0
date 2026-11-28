@@ -6,6 +6,7 @@ import { experienceColumns, projectColumns, sortExperiences, type Experience, ty
 import { awardColumns, type Award } from "@/lib/awards";
 import { sharedProjectColumns, type SharedProject } from "@/lib/shared-projects";
 import { adminAccess } from "@/lib/admin";
+import { isShown } from "@/lib/connections";
 import { ConnectButton } from "../../connect-button";
 import { ReportLink } from "../../report-link";
 import { ProfileView, type Connection, type ProfileData, type Suggestion } from "./profile-view";
@@ -36,7 +37,7 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
       .maybeSingle(),
     supabase.from("ideas").select("id, title, description, skills_needed, stage").eq("author_id", id).order("created_at", { ascending: false }),
     // Only your own connections are visible to you
-    supabase.from("connections").select("sender_id, receiver_id, status"),
+    supabase.from("connections").select("sender_id, receiver_id, status, sender:profiles!sender_id(hidden_at)"),
     // Returns a row only when the connection is accepted, or for yourself (to edit it)
     isSelf && !canEdit ? { data: null } : supabase.rpc("contact_for", { profile_id: id }),
     supabase.from("projects").select(projectColumns).eq("user_id", id).order("year", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }),
@@ -114,7 +115,7 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
       profile={p}
       canEdit={canEdit && !preview}
       // Requests sent to you are the pending ones you received
-      owner={canEdit ? { preview, requests: links.filter((c) => c.receiver_id === userId && c.status === "pending").length } : undefined}
+      owner={canEdit ? { preview, requests: links.filter((c) => c.receiver_id === userId && c.status === "pending" && isShown(c.sender as unknown as { hidden_at: string | null } | null)).length } : undefined}
       action={!isSelf && <ConnectButton profileId={id} status={statusWith(id)} isGuest={isGuest} variant="primary" />}
       contact={preview ? undefined : (contacts.data as { telegram: string; email: string }[] | null)?.[0]}
       projects={projectList}

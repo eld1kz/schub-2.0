@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui";
 async function TabsWithCount() {
   const { supabase, userId, isGuest } = await requireUser();
   if (isGuest) return <PeopleTabs requests={0} />;
-  const { count } = await supabase.from("connections").select("id", { count: "exact", head: true }).eq("receiver_id", userId).eq("status", "pending");
+  const { count } = await supabase.from("connections").select("id, sender:profiles!sender_id!inner(id)", { count: "exact", head: true }).eq("receiver_id", userId).eq("status", "pending").is("sender.hidden_at", null);
   return <PeopleTabs requests={count ?? 0} />;
 }
 
