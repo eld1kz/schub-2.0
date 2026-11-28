@@ -65,7 +65,8 @@ const byName = new Map<string, string>([
   ...Object.entries(CITIES),
 ]);
 
-const clean = (part: string) => part.normalize("NFKC").trim().toLowerCase().replace(/[.\s]+$/, "");
+// The lookbehind starts the match only where a run of dots begins: without it, a long run is rescanned from every dot
+const clean = (part: string) => part.normalize("NFKC").trim().toLowerCase().replace(/(?<![.\s])[.\s]+$/, "");
 // The parts of a place: "Gangnam-gu, Seoul, South Korea" → each comma or line on its own
 const parts = (place: string) => place.split(/[,\n]/).map(clean).filter(Boolean);
 // A Korean city written with its suffix: 서울특별시, 부산광역시, 수원시

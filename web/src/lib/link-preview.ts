@@ -35,6 +35,31 @@ const day = (value: unknown) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]);
 const nameOf = (value: unknown) => (typeof value === "string" ? value : typeof value === "object" && value ? (value as Json).name : undefined);
 
+// Where a place's country is looked for: it usually comes last, and a page can put a megabyte there
+const end = (text: string) => text.slice(-300);
+
+// Every <name ...> tag on the page, and with `paired` what's inside it, up to </name>. One pass over the page:
+// anyone can submit any page, and a regex like <meta[^>]*> reads the rest of it again from every unclosed "<meta".
+function* tags(html: string, name: string, paired = false) {
+  const open = new RegExp(`<${name}(?=[\\s/>])`, "gi");
+  const close = new RegExp(`</${name}>`, "gi");
+  while (open.exec(html)) {
+    const start = open.lastIndex - name.length - 1;
+    const bracket = html.indexOf(">", open.lastIndex);
+    if (bracket < 0) return;
+    let body = "";
+    open.lastIndex = bracket + 1;
+    if (paired) {
+      close.lastIndex = bracket + 1;
+      const closing = close.exec(html);
+      if (!closing) return;
+      body = html.slice(bracket + 1, closing.index);
+      open.lastIndex = close.lastIndex;
+    }
+    yield { tag: html.slice(start, bracket + 1), body };
+  }
+}
+
 // Every JSON-LD object on the page, including ones nested in arrays and @graph
 function jsonLd(html: string) {
   const found: Json[] = [];
@@ -45,7 +70,8 @@ function jsonLd(html: string) {
       visit((node as Json)["@graph"]);
     }
   };
-  for (const [, body] of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const { tag, body } of tags(html, "script", true)) {
+    if (!/type=["']application\/ld\+json["']/i.test(tag)) continue;
     try {
       visit(JSON.parse(body.trim()));
     } catch {
@@ -59,14 +85,14 @@ const isEvent = (o: Json) => list(o["@type"]).some((t) => typeof t === "string" 
 
 // <meta property|name="..." content="...">, attributes in any order
 function metaTags(html: string) {
-  const tags = new Map<string, string>();
-  for (const [tag] of html.matchAll(/<meta\s[^>]*>/gi)) {
+  const found = new Map<string, string>();
+  for (const { tag } of tags(html, "meta")) {
     const attr = (name: string) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i"))?.slice(1).find((v) => v !== undefined);
     const key = (attr("property") ?? attr("name"))?.toLowerCase();
     const content = attr("content");
-    if (key && content !== undefined && !tags.has(key)) tags.set(key, content);
+    if (key && content !== undefined && !found.has(key)) found.set(key, content);
   }
-  return tags;
+  return found;
 }
 
 // ISO 639-1 codes for the fixed language list
@@ -90,7 +116,7 @@ function placeOf(event: Json) {
   for (const location of list(event.location)) {
     if (typeof location === "string") {
       if (/^https?:\/\//.test(location)) online = true;
-      else country ||= countryOf(location) ?? "";
+      else country ||= countryOf(end(location)) ?? "";
       continue;
     }
     const place = location as Json;
@@ -99,7 +125,7 @@ function placeOf(event: Json) {
       continue;
     }
     const address = place.address;
-    if (typeof address === "string") country ||= countryOf(address) ?? "";
+    if (typeof address === "string") country ||= countryOf(end(address)) ?? "";
     else if (address && typeof address === "object") {
       const a = address as Json;
       city ||= text(a.addressLocality, 80);
@@ -115,7 +141,7 @@ function placeOf(event: Json) {
 export function readEventPage(html: string): Prefill {
   const event = jsonLd(html).find(isEvent) ?? {};
   const meta = metaTags(html);
-  const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const titleTag = tags(html, "title", true).next().value?.body;
   const title = text(event.name, 200) || text(meta.get("og:title"), 200) || text(titleTag, 200);
   // An offer's last day to get a ticket works as the deadline when it's on or before the start
   const startsAt = day(event.startDate);

@@ -16,6 +16,9 @@ const notificationsFor = async (user: string, type: string) =>
 // Starts the 24 hours afresh, whatever other test files sent earlier
 const forgetNotifications = (user: string, type: string) => service.from("notifications").delete().eq("user_id", user).eq("actor_id", A).eq("type", type);
 
+// The caps also count who this sender notified today (daily-caps.sql), whatever other tests sent
+const forgetAllSent = (type: string) => service.from("notifications").delete().eq("actor_id", A).eq("type", type);
+
 const newAward = async () =>
   (await userA.from("awards").insert({ user_id: A, placement: "Winner", event_name: "Spam test", awarded_on: "2025-01-01" }).select("id").single()).data?.id as string;
 
@@ -101,6 +104,7 @@ describe("who you can tag", () => {
 
 describe("daily caps", () => {
   it("20 connection requests a day", async () => {
+    await forgetAllSent("connection_request");
     const left = 20 - (await sentToday("connections", "sender_id", A));
     const people = await freshPeople(left + 1);
     for (const person of people.slice(0, left)) expect((await userA.from("connections").insert({ sender_id: A, receiver_id: person })).error).toBeNull();
@@ -109,6 +113,7 @@ describe("daily caps", () => {
   });
 
   it("10 team applications a day", async () => {
+    await forgetAllSent("team_application");
     const left = 10 - (await sentToday("team_applications", "user_id", A));
     const { data } = await service.from("teams").insert(Array.from({ length: left + 1 }, (_, i) => ({ owner_id: B, title: `Cap team ${i}`, roles: ["Frontend"] }))).select("id");
     const teams = (data ?? []).map((t) => t.id as string);
@@ -119,6 +124,7 @@ describe("daily caps", () => {
   });
 
   it("20 award tags a day", async () => {
+    await forgetAllSent("award_tag");
     const tagged = (await service.from("award_teammates").select("created_at, award:awards!inner(user_id)").eq("award.user_id", A).gt("created_at", new Date(Date.now() - 86_400_000).toISOString())).data?.length ?? 0;
     const left = 20 - tagged;
     // Connect them to A, so A may tag them
