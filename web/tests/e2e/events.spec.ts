@@ -133,6 +133,11 @@ test("enter an existing team, adding an open role; members are notified and stat
   await expect(events.nth(1)).toHaveAccessibleName("Mock AI Challenge Winter");
   await pick(events.first().getByRole("combobox", { name: "Status of Full Sample Team for Placeholder Hack Seoul 2027", exact: true }), "Placed");
   await expect(events.first().getByRole("link", { name: "Add the award to your profile" })).toHaveAttribute("href", `/u/${id(7)}#awards`);
+  // The select shows the pick at once: wait until it's saved before anyone else looks
+  await expect(async () => {
+    await page.reload();
+    await expect(events.first().getByRole("combobox")).toHaveText("Placed", { timeout: 1000 });
+  }).toPass();
 
   // Members see the status, but can't change it
   await taeho.goto(`/teams/${team2}`);

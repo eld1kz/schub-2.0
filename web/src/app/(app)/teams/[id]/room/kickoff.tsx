@@ -50,7 +50,7 @@ export function Kickoff({ entryId, card, people }: { entryId: string; card: Kick
       <div className="flex max-w-form flex-col gap-2">
         <KeyValue label="Who decides">{decider?.name ?? unset}</KeyValue>
         <KeyValue label="Group chat">
-          {card?.chat_url ? <a href={card.chat_url} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">{new URL(card.chat_url).hostname} ↗</a> : unset}
+          {card?.chat_url ? <a href={card.chat_url} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">{URL.parse(card.chat_url)?.hostname ?? card.chat_url} ↗</a> : unset}
         </KeyValue>
         <KeyValue label="Next meeting">{card?.next_meeting_at ? <LocalTime iso={card.next_meeting_at} /> : unset}</KeyValue>
       </div>
