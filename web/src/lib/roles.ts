@@ -1,6 +1,17 @@
+import { withArticle } from "./story";
+
 // The fixed list of team roles: what people say they're open to (profiles.wanted_roles) and what new teams
 // pick their open roles from. The database only accepts these values in wanted_roles (supabase/open-to-team.sql).
 export const ROLES = ["Frontend", "Backend", "Full-stack", "iOS", "Android", "ML / AI", "Data", "Designer", "Product / PM", "Marketing", "Business"];
+
+const DEVELOPERS = new Set(["Frontend", "Backend", "Full-stack", "iOS", "Android"]);
+
+// An open slot's tooltip: "Open spot: looking for a Backend developer". Roles that aren't a kind of developer aren't
+// called one.
+export function openSpotTitle(role: string) {
+  const person = DEVELOPERS.has(role) ? `${role} developer` : /(developer|engineer|designer)$/i.test(role) ? role : null;
+  return `Open spot: looking for ${person ? withArticle(person) : `someone for ${role}`}`;
+}
 
 // The longest note a team can add to one of its roles
 export const ROLE_NOTE_MAX = 80;

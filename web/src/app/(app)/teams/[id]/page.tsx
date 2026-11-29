@@ -21,7 +21,7 @@ type PublicTeam = Omit<Parameters<typeof storyVersion>[0], "opportunity"> & { te
 // like a signed-out visitor sees it, so the preview is the same whoever pasted the link.
 export async function generateMetadata(props: PageProps<"/teams/[id]">): Promise<Metadata> {
   const { id } = await props.params;
-  const { data } = await publicClient().from("teams").select(`title, idea_status, roles, owner_id, team_entries(${entryColumns}), team_applications(user_id, role, status)`).eq("id", id).is("hidden_at", null).maybeSingle();
+  const { data } = await publicClient().from("teams").select(`title, idea_status, roles, show_photos, owner_id, owner:profiles(share_photo), team_entries(${entryColumns}), team_applications(user_id, role, status, person:profiles(share_photo))`).eq("id", id).is("hidden_at", null).maybeSingle();
   if (!data) return {};
   const team = withCurrentEvent(data as unknown as PublicTeam, today());
   const open = openRoles(team);
@@ -43,12 +43,12 @@ export async function generateMetadata(props: PageProps<"/teams/[id]">): Promise
 }
 
 export default async function TeamPage(props: PageProps<"/teams/[id]">) {
-  const { id } = await props.params;
+  const [{ id }, { role }] = await Promise.all([props.params, props.searchParams]);
   const { supabase, userId, isGuest } = await requireUser();
   const [team, applicationRows, connections, project, awards, myReport, myRooms] = await Promise.all([
-    supabase.from("teams").select(`id, title, description, idea_status, focus_areas, roles, role_notes, languages, work_mode, owner_id, hidden_at, owner:profiles(name, avatar_url, headline, open_to_collaborate, languages), team_entries(${entryColumns})`).eq("id", id).maybeSingle(),
+    supabase.from("teams").select(`id, title, description, idea_status, focus_areas, roles, role_notes, languages, work_mode, show_photos, owner_id, hidden_at, owner:profiles(name, avatar_url, headline, open_to_collaborate, languages, share_photo), team_entries(${entryColumns})`).eq("id", id).maybeSingle(),
     // Row level security returns accepted members, your own application, and everything if you own the team
-    supabase.from("team_applications").select("id, user_id, role, note, status, direction, person:profiles(name, headline, university, skills, avatar_url, open_to_collaborate)").eq("team_id", id).order("created_at"),
+    supabase.from("team_applications").select("id, user_id, role, note, status, direction, person:profiles(name, headline, university, skills, avatar_url, open_to_collaborate, share_photo)").eq("team_id", id).order("created_at"),
     myConnections(supabase, userId, isGuest),
     // What the team built (supabase/shared-projects.sql), and awards for the team, shown together
     supabase.from("team_projects").select(sharedProjectColumns).eq("team_id", id).maybeSingle(),
@@ -87,6 +87,7 @@ export default async function TeamPage(props: PageProps<"/teams/[id]">) {
       // The Room tab: for who is in a room, and the owner, who can start one
       tabs={!isGuest && (t.owner_id === userId || (myRooms.count ?? 0) > 0) && <TeamTabs teamId={id} current="team" />}
       team={t}
+      pickedRole={typeof role === "string" ? role : undefined}
       applications={applications}
       userId={userId}
       isGuest={isGuest}

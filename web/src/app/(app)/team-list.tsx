@@ -5,6 +5,7 @@ import { SOON_DAYS, daysUntil, nextDate, today } from "@/lib/opportunities";
 import { memberSummary, openRoles, recruitingRoles, teamMembers, universitiesLabel, type TeamSummary } from "@/lib/teams";
 import { storyVersion } from "@/lib/story";
 import { workModeLabel } from "@/lib/languages";
+import { NOBODY } from "@/lib/supabase/server";
 import { AwardMark } from "./award-mark";
 import { IdeaOpen } from "./idea-open";
 import { EntryStatusLabel } from "./entry-status";
@@ -50,6 +51,7 @@ export function TeamList({ teams, userId, awarded, applied, connections = new Se
         const { lead, connected, others, universities } = memberSummary(teamMembers(t), connections);
         const next = t.opportunity ? nextDate(t.opportunity, day).date : null;
         const days = next ? daysUntil(next, day) : null;
+        const work = [t.languages.join(", "), workModeLabel(t.work_mode)].filter(Boolean).join(" · ");
         const leadName = lead ? (lead.id === userId ? "You" : lead.name || "Unnamed") : "";
         return (
           <Row
@@ -58,7 +60,7 @@ export function TeamList({ teams, userId, awarded, applied, connections = new Se
             href={`/teams/${t.id}`}
             actions={
               <>
-                {share && <ShareTeamButton teamId={t.id} title={t.title} version={storyVersion(t)} variant="icon" />}
+                {share && <ShareTeamButton teamId={t.id} title={t.title} version={storyVersion(t)} variant="icon" photos={mine ? t.show_photos : undefined} />}
                 {applied?.has(t.id) ? (
                   <span className="hidden h-9 shrink-0 items-center justify-center rounded-md border border-border px-4 text-sm font-semibold text-muted sm:inline-flex">Applied</span>
                 ) : (
@@ -85,28 +87,34 @@ export function TeamList({ teams, userId, awarded, applied, connections = new Se
             </h3>
             {t.idea_status === "open" && <IdeaOpen areas={t.focus_areas} />}
             <div className="py-1">
-              <TeamRowSlots slots={toSlots(t, userId, connections)} closed={open.length === 0 && openRoles(t).length > 0} />
+              <TeamRowSlots
+                slots={toSlots(t, userId, connections)}
+                closed={open.length === 0 && openRoles(t).length > 0}
+                open={{ kind: "link", teamId: t.id, guest: userId === NOBODY }}
+              />
             </div>
             {/* Roles still open, but the event they were for is over */}
             {open.length === 0 && openRoles(t).length > 0 && <p className="text-sm text-muted">Not recruiting: the event is over</p>}
-            {(t.languages.length > 0 || t.work_mode) && (
-              <p className="text-meta text-ink2 sm:text-sm">{[t.languages.join(", "), workModeLabel(t.work_mode)].filter(Boolean).join(" · ")}</p>
-            )}
-            {lead && (
-              <div className="mt-1 flex items-center gap-2 text-meta text-ink2 sm:text-sm">
-                <span className="min-w-0">
-                  {lead.id === userId ? <span className="font-medium text-foreground">{leadName}</span> : <PersonLink id={lead.id} className="font-medium text-foreground hover:text-accent">{leadName}</PersonLink>}
-                  {lead.id !== userId && awarded.has(lead.id) && <> <AwardMark /></>}
-                  {connected ? (
-                    <>, <span className="font-medium text-accent">your connection</span>{others > 0 && `, + ${others} ${others === 1 ? "other" : "others"}`}</>
-                  ) : (
-                    others > 0 && ` + ${others}`
-                  )}
-                  {universities.length > 0 && ` · ${universitiesLabel(universities)}`}
-                  {/* Phones have no button, so "Applied" goes here */}
-                  {applied?.has(t.id) && <span className="sm:hidden"> · Applied</span>}
-                  {toReview > 0 && <> · <Link href={`/teams/${t.id}#applications`} className="font-semibold text-accent hover:underline">{toReview} to review</Link></>}
-                </span>
+            {/* One line: languages and work mode, then who leads it and where they study */}
+            {(lead || work) && (
+              <div className="mt-1 text-meta text-ink2 sm:text-sm">
+                {work}
+                {lead && (
+                  <>
+                    {work && " · "}
+                    {lead.id === userId ? <span className="font-medium text-foreground">{leadName}</span> : <PersonLink id={lead.id} className="font-medium text-foreground hover:text-accent">{leadName}</PersonLink>}
+                    {lead.id !== userId && awarded.has(lead.id) && <> <AwardMark /></>}
+                    {connected ? (
+                      <>, <span className="font-medium text-accent">your connection</span>{others > 0 && `, + ${others} ${others === 1 ? "other" : "others"}`}</>
+                    ) : (
+                      others > 0 && ` + ${others}`
+                    )}
+                    {universities.length > 0 && ` · ${universitiesLabel(universities)}`}
+                    {/* Phones have no button, so "Applied" goes here */}
+                    {applied?.has(t.id) && <span className="sm:hidden"> · Applied</span>}
+                    {toReview > 0 && <> · <Link href={`/teams/${t.id}#applications`} className="font-semibold text-accent hover:underline">{toReview} to review</Link></>}
+                  </>
+                )}
               </div>
             )}
           </Row>

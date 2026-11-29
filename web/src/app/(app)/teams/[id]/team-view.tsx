@@ -5,7 +5,7 @@ import { openRoles, type Entry, type TeamEvent } from "@/lib/teams";
 import { dateRange, hasEnded, nextDate, today } from "@/lib/opportunities";
 import { knownSkills } from "@/lib/skills";
 import { workModeLabel } from "@/lib/languages";
-import { answerInvite, applyToTeam, deleteTeam, respondToApplication, withdrawApplication } from "@/app/actions";
+import { answerInvite, deleteTeam, respondToApplication, withdrawApplication } from "@/app/actions";
 import type { Candidate } from "@/lib/invites";
 import { InvitePanel } from "./invite-panel";
 import type { SharedProject } from "@/lib/shared-projects";
@@ -18,15 +18,15 @@ import { TeamEdit } from "./team-edit";
 import { IdeaOpen } from "../../idea-open";
 import type { IdeaStatus } from "@/lib/ideas";
 import { SignInButton } from "../../sign-in";
-import { EditDialog } from "../../u/[id]/edit-dialog";
+import { ApplyButton } from "./apply-button";
 
 import { ShareTeamButton } from "../../share-team";
-import { TeamRowSlots } from "../../team-row-slots";
+import { TeamRowSlots, type OpenSlotAction } from "../../team-row-slots";
 import { toSlots } from "../../to-slots";
-import { Avatar, Chip, ChipList, Row, Section, Textarea, buttonClass, ToastProvider, AnswerButtons, SubmitButton, ButtonLink, EmptyState } from "@/components/ui";
+import { Avatar, Chip, ChipList, Row, Section, buttonClass, ToastProvider, AnswerButtons, SubmitButton, ButtonLink, EmptyState } from "@/components/ui";
 import { PersonLink } from "../../person-link";
 
-type Person = { name: string; headline: string; university: string; skills: string[]; avatar_url: string; open_to_collaborate: boolean } | null;
+type Person = { name: string; headline: string; university: string; skills: string[]; avatar_url: string; open_to_collaborate: boolean; share_photo: boolean } | null;
 export type Application = {
   id: string;
   user_id: string;
@@ -67,36 +67,6 @@ function MemberDetails({ headline, connection, contact }: { headline?: string; c
   );
 }
 
-function ApplyButton({ teamId, teamTitle, role }: { teamId: string; teamTitle: string; role: string }) {
-  return (
-    <EditDialog
-      title={`Apply for ${role}`}
-      trigger="action"
-      label={`Apply for ${role}`}
-      cta="Apply for this role"
-      submit="Send application"
-      done="Application sent"
-      optimistic
-      save={applyToTeam.bind(null, teamId)}
-      tall
-    >
-      <div className="space-y-4 py-6">
-        <input type="hidden" name="role" value={role} />
-        <p className="text-base text-ink2">
-          You&apos;re applying to <span className="font-semibold text-foreground">{teamTitle}</span> as <span className="font-semibold text-foreground">{role}</span>. The owner sees your profile and this note.
-        </p>
-        <div>
-          <label htmlFor={`note-${role}`} className="mb-1.5 block text-sm font-medium">
-            Why you <span className="font-normal text-muted">(optional)</span>
-          </label>
-          <Textarea id={`note-${role}`} name="note" rows={4} maxLength={300} placeholder="Built two React apps, free every evening" />
-          <p className="mt-1 text-meta text-muted">Up to 300 characters</p>
-        </div>
-      </div>
-    </EditDialog>
-  );
-}
-
 export type Team = {
   id: string;
   title: string;
@@ -110,8 +80,10 @@ export type Team = {
   // Working languages and work mode; empty when not given
   languages: string[];
   work_mode: string;
+  // Whether share images may show member photos (supabase/share-photos.sql)
+  show_photos: boolean;
   owner_id: string;
-  owner: { name: string; avatar_url: string; headline: string; open_to_collaborate: boolean; languages: string[] } | null;
+  owner: { name: string; avatar_url: string; headline: string; open_to_collaborate: boolean; languages: string[]; share_photo: boolean } | null;
   // Every event the team entered, and its current one (lib/teams.ts withCurrentEvent)
   team_entries: Entry[];
   opportunity: TeamEvent | null;
@@ -125,7 +97,7 @@ export type Team = {
 // `sharedProject`: what the team built (lib/shared-projects.ts), shown with `award`, the team's best award.
 // `results`: awards linked to the team, best first, shown next to the event they're for
 // `canRecord`: the owner may record it now (the event has ended, or there is none)
-export function TeamView({ team: t, applications, userId, isGuest, connections, contacts = {}, shareVersion, suggestions = {}, sharedProject = null, award, results = [], canRecord = false, hidden = false, report, tabs }: {
+export function TeamView({ team: t, applications, userId, isGuest, connections, contacts = {}, shareVersion, suggestions = {}, sharedProject = null, award, results = [], canRecord = false, hidden = false, report, tabs, pickedRole }: {
   team: Team;
   applications: Application[];
   userId: string;
@@ -144,6 +116,8 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
   report?: ReactNode;
   // The Team and Room tabs, for who may open the room (team-tabs.tsx)
   tabs?: ReactNode;
+  // ?role=: the open slot someone clicked on the way here
+  pickedRole?: string;
 }) {
   const { owner, opportunity } = t;
   const roles = t.roles;
@@ -178,6 +152,20 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
 
   const teamId = t.id;
   const teamTitle = t.title;
+
+  const invitePanel = (role: string) => (
+    <InvitePanel teamId={teamId} role={role} invites={invited.filter((i) => i.role === role)} suggestions={Object.hasOwn(suggestions, role) ? suggestions[role] : []} />
+  );
+  // Clicking an open slot. One application per team, so none for members, applicants and the invited
+  const slotAction: OpenSlotAction | undefined = over
+    ? undefined
+    : isGuest
+      ? { kind: "link", teamId, guest: true }
+      : isOwner
+        ? { kind: "invite", panels: Object.fromEntries(open.map((role) => [role, invitePanel(role)])), picked: pickedRole }
+        : mine
+          ? undefined
+          : { kind: "apply", teamId, teamTitle, picked: pickedRole && open.includes(pickedRole) ? pickedRole : undefined };
 
   // What sits at the right of an open role: apply, your application, or who's waiting
   function openRoleAction(role: string) {
@@ -228,7 +216,7 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
           )}
           {/* Everyone can share a team; for its owner it's the main thing to do here */}
           <div className="mt-2">
-            <ShareTeamButton teamId={t.id} title={t.title} version={shareVersion} variant={isOwner ? "primary" : "outline"} />
+            <ShareTeamButton teamId={t.id} title={t.title} version={shareVersion} variant={isOwner ? "primary" : "outline"} photos={isOwner ? t.show_photos : undefined} />
           </div>
           {invitedMe && (
             <div className="mt-2 flex flex-col gap-3 border-y border-line2 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -242,7 +230,7 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
             <p className="mt-2 text-sm font-semibold">You&apos;re on this team as {mine.role}.</p>
           )}
           <section aria-label="Team" className="mt-4">
-            <TeamRowSlots slots={slots} size="lg" closed={over} />
+            <TeamRowSlots slots={slots} size="lg" closed={over} open={slotAction} />
           </section>
         </header>
 
@@ -258,9 +246,7 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
                     </span>
                     {openRoleAction(role)}
                   </div>
-                  {isOwner && (
-                    <InvitePanel teamId={teamId} role={role} invites={invited.filter((i) => i.role === role)} suggestions={Object.hasOwn(suggestions, role) ? suggestions[role] : []} />
-                  )}
+                  {isOwner && invitePanel(role)}
                 </div>
               ))}
             </div>

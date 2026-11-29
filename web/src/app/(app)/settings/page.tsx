@@ -1,10 +1,11 @@
 import { requireUser } from "@/lib/supabase/server";
-import { signOut } from "@/app/actions";
+import { setSharePhoto, signOut } from "@/app/actions";
 import { SignInPrompt } from "../sign-in";
 import { KeyValue } from "../u/[id]/profile-parts";
 import { DeleteAccount } from "./delete-account";
 import { PageHeader, Section, SubmitButton } from "@/components/ui";
 import { TwoFactor } from "./two-factor";
+import { SavedSwitch } from "../saved-switch";
 
 export const instant = false;
 
@@ -15,12 +16,13 @@ const providers = [
 
 // Your account: how you sign in, two-factor authentication, signing out, and deleting it
 export default async function SettingsPage() {
-  const { supabase, isGuest } = await requireUser();
+  const { supabase, userId, isGuest } = await requireUser();
   if (isGuest) return <SignInPrompt text="Sign in to see your account settings." />;
-  const [{ data: auth }, { data: blocked }, { data: factors }] = await Promise.all([
+  const [{ data: auth }, { data: blocked }, { data: factors }, { data: me }] = await Promise.all([
     supabase.auth.getUser(),
     supabase.rpc("my_account_deletion_blocker"),
     supabase.auth.mfa.listFactors(),
+    supabase.from("profiles").select("share_photo").eq("id", userId).maybeSingle(),
   ]);
   const linked = new Set((auth.user?.identities ?? []).map((i) => i.provider));
 
@@ -39,6 +41,13 @@ export default async function SettingsPage() {
           <form action={signOut} className="pt-2">
             <SubmitButton variant="secondary">Sign out</SubmitButton>
           </form>
+        </div>
+      </Section>
+
+      <Section title="Share images">
+        <div className="flex max-w-measure flex-col gap-2">
+          <SavedSwitch name="share_photo" label="Allow my photo in share images" on={me?.share_photo === true} save={setSharePhoto} />
+          <p className="text-meta text-ink2">Share images of your teams show your initials. With this on, a team&apos;s owner can show your photo instead.</p>
         </div>
       </Section>
 

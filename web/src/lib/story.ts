@@ -2,7 +2,7 @@ import { encode } from "uqr";
 import { SOON_DAYS, daysUntil, nextDate } from "./opportunities";
 
 // What the shareable team images (story and link preview) say, worked out from public team data only:
-// title, roles, the event and its dates, and members' first names and photos.
+// title, roles, the event and its dates, and members' first names, initials and, where allowed, photos.
 
 type Dates = { deadline: string | null; starts_at: string | null; ends_at: string | null };
 
@@ -142,6 +142,12 @@ export function clampLines(text: string, size: number, width: number, lines: num
   return [...wrapped.slice(0, lines - 1), `${last.trimEnd()}…`].join(" ");
 }
 
+type Shares = { share_photo: boolean } | null;
+
+// Whose photo the images may show: the owner switched photos on for the team, and the member allowed theirs
+// (supabase/share-photos.sql). Everyone else is drawn as initials.
+export const mayShowPhoto = (team: { show_photos: boolean }, person: Shares) => team.show_photos && person?.share_photo === true;
+
 // Changes whenever what the images show changes, so a new share never gets a cached old image
 export function storyVersion(team: {
   title: string;
@@ -149,11 +155,17 @@ export function storyVersion(team: {
   roles: string[];
   owner_id: string;
   opportunity: { id: string } | null;
-  team_applications: { user_id: string; role: string; status: string }[];
+  show_photos: boolean;
+  owner: Shares;
+  team_applications: { user_id: string; role: string; status: string; person: Shares }[];
 }) {
+  const photos = [
+    ...(mayShowPhoto(team, team.owner) ? [team.owner_id] : []),
+    ...team.team_applications.filter((a) => a.status === "accepted" && mayShowPhoto(team, a.person)).map((a) => a.user_id),
+  ].sort();
   const accepted = team.team_applications.filter((a) => a.status === "accepted").map((a) => `${a.user_id}:${a.role}`).sort();
   // The first value is the drawing's own version, for when the layout changes
-  const key = JSON.stringify([2, team.title, team.roles, team.owner_id, team.opportunity?.id ?? null, accepted, ...(team.idea_status === "open" ? ["open"] : [])]);
+  const key = JSON.stringify([3, team.title, team.roles, team.owner_id, team.opportunity?.id ?? null, accepted, photos, ...(team.idea_status === "open" ? ["open"] : [])]);
   let hash = 5381;
   for (let i = 0; i < key.length; i++) hash = (hash * 33) ^ key.charCodeAt(i);
   return (hash >>> 0).toString(36);

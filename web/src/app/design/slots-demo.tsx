@@ -39,7 +39,7 @@ export function SlotsDemo() {
           </div>
           <div className="flex flex-col gap-2">
             <p className="text-meta text-muted">Team and event page</p>
-            <TeamSlots slots={slots} size="lg" />
+            <TeamSlots slots={slots} size="lg" wrapOpen={({ role, children, ...element }) => <button type="button" aria-label={`Ask to join as ${role}`} {...element}>{children}</button>} />
           </div>
           <div className="flex flex-col gap-2">
             <p className="text-meta text-muted">Event over, not recruiting</p>

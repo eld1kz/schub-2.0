@@ -235,6 +235,11 @@ export async function setOpenToTeam(open: boolean) {
   await updateMyProfile({ open_to_collaborate: open === true });
 }
 
+// "Allow my photo in share images" in Settings (supabase/share-photos.sql)
+export async function setSharePhoto(allow: boolean) {
+  return updateMyProfile({ share_photo: allow === true });
+}
+
 export async function saveAbout(formData: FormData): Promise<SaveResult> {
   return updateMyProfile({ bio: field(formData, "bio") });
 }
@@ -968,6 +973,15 @@ export async function deleteTeam(id: string) {
   if (deleted?.length) await removeImage(supabase, userId, project?.image_url);
   revalidatePath("/", "layout");
   redirect("/teams");
+}
+
+// "Show member photos" in the share dialog; only the owner's change goes through (supabase/share-photos.sql)
+export async function setShowPhotos(teamId: string, show: boolean): Promise<SaveResult> {
+  const { supabase, userId } = await requireMember();
+  const { data } = await supabase.from("teams").update({ show_photos: show === true }).eq("id", teamId).eq("owner_id", userId).select("id");
+  if (!data?.length) return { error: saveFailed };
+  revalidatePath("/", "layout");
+  return {};
 }
 
 export async function applyToTeam(teamId: string, formData: FormData): Promise<SaveResult> {

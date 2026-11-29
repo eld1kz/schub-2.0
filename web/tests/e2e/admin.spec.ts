@@ -262,7 +262,7 @@ test("hidden people leave their slots taken and empty, and their pages still ope
 
   await page.goto(`/teams/${team2}`);
   const team = page.getByRole("region", { name: "Team", exact: true });
-  await expect(team.getByRole("list", { name: "3 of 3 slots filled" })).toBeVisible();
+  await expect(team.getByText("3 of 3 spots filled")).toBeVisible();
   await expect(team.getByText("Unavailable")).toHaveCount(2);
   for (const path of [`/teams/${team2}`, "/teams", "/opportunities/00000000-0000-4000-9000-000000000002"]) {
     expect((await page.goto(path))?.status(), path).toBe(200);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampLines, eventLine, firstName, fitSize, headline, qrPath, storyLang, storyVersion, withArticle, wrap } from "./story";
+import { clampLines, eventLine, firstName, fitSize, headline, mayShowPhoto, qrPath, storyLang, storyVersion, withArticle, wrap } from "./story";
 
 describe("withArticle", () => {
   it("picks a or an by the sound, and leaves other scripts alone", () => {
@@ -114,7 +114,9 @@ describe("storyVersion", () => {
     roles: ["iOS", "Design"],
     owner_id: "a",
     opportunity: { id: "o" },
-    team_applications: [{ user_id: "b", role: "iOS", status: "accepted" }],
+    show_photos: false,
+    owner: { share_photo: false },
+    team_applications: [{ user_id: "b", role: "iOS", status: "accepted", person: { share_photo: false } }],
   };
 
   it("changes with the title, roles, event or members, so a new share gets a fresh image", () => {
@@ -127,9 +129,24 @@ describe("storyVersion", () => {
     expect(storyVersion({ ...team, team_applications: [] })).not.toBe(v);
   });
 
-  it("ignores pending applications, which the image never shows", () => {
-    expect(storyVersion({ ...team, team_applications: [...team.team_applications, { user_id: "c", role: "Design", status: "pending" }] })).toBe(storyVersion(team));
+  it("changes when a photo may start or stop showing, so a switched-off photo isn't served from an old address", () => {
+    const allowed = { ...team, owner: { share_photo: true } };
+    // The member's setting alone shows nothing
+    expect(storyVersion(allowed)).toBe(storyVersion(team));
+    expect(storyVersion({ ...allowed, show_photos: true })).not.toBe(storyVersion(team));
+    expect(storyVersion({ ...team, show_photos: true })).toBe(storyVersion(team));
   });
+
+  it("ignores pending applications, which the image never shows", () => {
+    expect(storyVersion({ ...team, team_applications: [...team.team_applications, { user_id: "c", role: "Design", status: "pending", person: null }] })).toBe(storyVersion(team));
+  });
+});
+
+it("a photo needs both the team's switch and the member's own", () => {
+  expect(mayShowPhoto({ show_photos: true }, { share_photo: true })).toBe(true);
+  expect(mayShowPhoto({ show_photos: false }, { share_photo: true })).toBe(false);
+  expect(mayShowPhoto({ show_photos: true }, { share_photo: false })).toBe(false);
+  expect(mayShowPhoto({ show_photos: true }, null)).toBe(false);
 });
 
 it("firstName keeps the first word", () => {

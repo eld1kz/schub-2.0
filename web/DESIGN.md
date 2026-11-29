@@ -156,7 +156,7 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | `CommandPalette` | The ⌘K search |
 | `Kbd` | A key shown on what it presses. Only for shortcuts that exist; no single-letter ones |
 | `RowKeys` | Mounted once: the linked rows' highlight and Up / Down |
-| `TeamSlots` | A team as equal seats: filled (photo, role under it) and open (dashed, role inside). `lg` on the team page, where it is the team's only list: a grid with names, and `details` under each member. In the app use `TeamRowSlots` with `toSlots`; the story image draws the same |
+| `TeamSlots` | A team as equal seats: filled (photo, role under it) and open (dashed, a plus and the role, with a tooltip), an "Open · roles" line above and "1 of 2 spots filled" below. `wrapOpen` makes open ones clickable. `lg` on the team page, where it is the team's only list: a grid with names, and `details` under each member. In the app use `TeamRowSlots` with `toSlots` and say what an open slot does (`open`); the story image draws the same seats, with initials unless photos are allowed |
 | `useFormCheck`, `FormErrors`, `FieldError`, `CheckedForm` | Every form: Save is never disabled; pressing it shows what's missing under each field (`data-field`, `data-missing`) |
 | `Tabs` | Underlined tabs, one route each. `count`, `alert` (a count waiting on you, in the accent), `scroll` when they may not fit on a phone |
 | `Button`, `ButtonLink`, `ButtonAnchor`, `buttonClass` | See below. `ButtonLink` for a page in the app, `ButtonAnchor` for another site (new tab), `buttonClass()` for something else that should look like a button |
@@ -165,7 +165,7 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | `FieldLabel` | A label on its own (`as="legend"` in a fieldset). `quiet` for fields grouped under a label of their own (the profile's edit dialogs) |
 | `Input`, `Textarea` | Form controls: 44px on phones, 40px from sm up. `small` (36px) in filter bars, `search` (40px, smaller text) over a list, `large` (44px everywhere) beside `lg` buttons |
 | `Combobox` | Every dropdown, never a native `<select>`. A popup from sm up, a bottom sheet on phones; a search field over 8 options. `label` always (it names the list), plus `labelled` when a `FieldLabel` points at `id`. `name` posts it with a form; `ref` focuses it or sets a validity message. Options take a `hint` (a count) and a `group`. `ComboboxPanel` is its open list, for `/design` |
-| `Switch` | An on/off setting posted as a checkbox |
+| `Switch` | An on/off setting posted as a checkbox, or saved at once with `onChange` |
 | `ErrorText` | An error. `under` right under a field, `size="sm"` for the whole form, `as="span"` in a row of buttons |
 | `Chip`, `ChipList` | Skills. `sm` (mono, the default) under an entry; `md` with where the skill is used |
 | `ToggleChip` | A picked-or-not button: role pickers, filters |

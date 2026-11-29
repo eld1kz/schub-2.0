@@ -23,7 +23,7 @@ export { RowKeys } from "./row-keys";
 export { Count, Section, SectionTitle } from "./section";
 export { PageSkeleton, Skeleton } from "./skeleton";
 export { SubmitButton } from "./submit-button";
-export { TeamSlots, type Slot } from "./team-slots";
+export { TeamSlots, type OpenSlot, type Slot } from "./team-slots";
 export { Switch } from "./switch";
 export { TabUnderline } from "./tab-underline";
 export { Tabs, type Tab } from "./tabs";

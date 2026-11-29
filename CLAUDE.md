@@ -118,7 +118,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `share-photos`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -126,7 +126,7 @@ Tables:
 - `profiles` — name, headline, university, graduation_year, bio, skills[], interests[],
   looking_for[], goals[], open_to_collaborate (the "Open to a team" switch: a green ring on avatars),
   wanted_roles[] (from `lib/roles.ts`), languages[], hours_per_week, work_mode, city (`lib/languages.ts`),
-  avatar_url, github, linkedin, website, telegram, email, hidden_at (set only by an admin; row level security
+  avatar_url, share_photo ("Allow my photo in share images", off by default), github, linkedin, website, telegram, email, hidden_at (set only by an admin; row level security
   shows a hidden profile, and everything of theirs, only to them and admins; their accepted memberships stay
   readable, so the slot shows as taken with nobody in it; `moderation.sql`)
 - `experiences` — role, company, type, location, remote, start/end (1st of the month), description, skills[]
@@ -172,6 +172,8 @@ Tables:
   written by room members while the idea is open (`in_team_room`). The owner picks by setting picked_at: a trigger
   copies title and pitch to the team's title and description, sets idea_status 'set', notifies accepted members and
   logs it in the room
+  `show_photos` (owner only, off by default): the share images draw initials unless this is on and the member's
+  `share_photo` is too (`share-photos.sql`).
 - `team_entries` — id, team_id, opportunity_id (one per pair), deadline, status (going / registered / submitted /
   placed), created_at. A null opportunity_id is the team's own project (one per team, with its own deadline, empty
   only for the one an idea-open team with no event gets when posted; `team-ideas-room.sql`; no check-in reminders until it's set), read
