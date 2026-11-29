@@ -363,7 +363,7 @@ export function ProfileView({ id, profile: p, canEdit, owner, action, contact, p
         <aside className="flex flex-col border-t border-line2 pt-6 lg:border-t-0 lg:pt-0">
           {canEdit && (
             <SideBlock title="Your profile">
-              <ProfileCompletion profile={p} />
+              <ProfileCompletion profile={{ ...p, entries: projects.length + experiences.length + sharedProjects.filter((s) => !s.hidden).length }} />
             </SideBlock>
           )}
 
