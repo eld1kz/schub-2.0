@@ -1,4 +1,4 @@
--- Member photos on share images, off by default. Run once in Supabase Dashboard → SQL Editor, after build-again.sql,
+-- Member photos on share images, off by default. Run once in Supabase Dashboard → SQL Editor, after build-again-daily.sql,
 -- and BEFORE deploying the app version that uses it. Safe to run twice.
 --
 -- The story image and link preview show initials. A member's photo appears only when the team's owner switched on

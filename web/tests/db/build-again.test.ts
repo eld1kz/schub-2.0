@@ -1,5 +1,5 @@
-// "Would you build with them again?" (supabase/build-again.sql): who answers, who can read it, the public count from 2
-// up, and the one prompt per member
+// "Would you build with them again?" (supabase/build-again.sql, build-again-daily.sql): who answers, who can read it, the daily public count
+// from 2 up that leaves out the viewer, and the one prompt per member
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { expectNoChange, expectRefused, service, signedOut, signInAsAdmin, sql, type Client } from "./helpers";
 
@@ -40,6 +40,7 @@ afterEach(async () => {
   ok(await service.from("notifications").delete().in("user_id", created));
   ok(await service.from("suspensions").delete().in("user_id", created));
   ok(await service.from("profiles").update({ hidden_at: null }).in("id", created));
+  refresh();
 });
 
 afterAll(async () => {
@@ -54,9 +55,9 @@ async function newEvent() {
 
 // A team of `owner` with `mates` accepted, entered in an event
 async function newEntry(mates: Person[] = [member, second], status = "submitted") {
-  const team = must(await service.from("teams").insert({ owner_id: owner.id, title: "Again Team", roles: ["Backend", "ML"] }).select("id").single()).id as string;
+  const team = must(await service.from("teams").insert({ owner_id: owner.id, title: "Again Team", roles: ["Backend", "ML", "Design"] }).select("id").single()).id as string;
   teams.push(team);
-  for (const [i, m] of mates.entries()) ok(await service.from("team_applications").insert({ team_id: team, user_id: m.id, role: ["Backend", "ML"][i], status: "accepted" }));
+  for (const [i, m] of mates.entries()) ok(await service.from("team_applications").insert({ team_id: team, user_id: m.id, role: ["Backend", "ML", "Design"][i], status: "accepted" }));
   const event = await newEvent();
   const entry = must(await service.from("team_entries").insert({ team_id: team, opportunity_id: event.id, status }).select("id").single()).id as string;
   return { team, entry, event };
@@ -68,6 +69,8 @@ const count = async (about: Person, client: Client = outsider.client) => {
   if (error) throw new Error(error.message);
   return data as number | null;
 };
+// The daily job
+const refresh = () => sql("select refresh_build_again_counts()");
 const allYes = async (client: Client, entry: string) => (await client.rpc("entry_all_yes", { entry })).data;
 
 describe("privacy", () => {
@@ -129,20 +132,74 @@ describe("the public count", () => {
     const first = await newEntry();
     ok(await answer(member, first.entry, owner));
     ok(await answer(second, first.entry, owner, false));
+    refresh();
     expect(await count(owner)).toBeNull();
     // The same person on another entry is still one person
     const again = await newEntry();
     ok(await answer(member, again.entry, owner));
+    refresh();
     expect(await count(owner)).toBeNull();
     ok(await answer(second, again.entry, owner));
+    refresh();
     for (const client of [outsider.client, signedOut(), owner.client]) expect(await count(owner, client)).toBe(2);
     expect(await count(member)).toBeNull();
+  });
+
+  it("leaves out the viewer's own answer, so changing it shows them nothing", async () => {
+    const { entry } = await newEntry([member, second, outsider]);
+    ok(await answer(member, entry, owner));
+    ok(await answer(second, entry, owner));
+    refresh();
+    // member is one of the two: only one other, so nothing
+    expect(await count(owner, member.client)).toBeNull();
+    expect(await count(owner, signedOut())).toBe(2);
+    ok(await answer(outsider, entry, owner));
+    refresh();
+    for (const yes of [false, true, false]) {
+      ok(await member.client.from("build_again").update({ answer: yes }).eq("entry_id", entry).eq("ratee_id", owner.id));
+      refresh();
+      expect(await count(owner, member.client)).toBe(2);
+    }
+    expect(await count(owner, second.client)).toBeNull();
+    expect(await count(owner, owner.client)).toBe(2);
+  });
+
+  it("changes once a day, not when someone answers", async () => {
+    const { entry } = await newEntry([member, second, outsider]);
+    ok(await answer(member, entry, owner));
+    ok(await answer(second, entry, owner));
+    expect(await count(owner, signedOut())).toBeNull();
+    refresh();
+    expect(await count(owner, signedOut())).toBe(2);
+    ok(await answer(outsider, entry, owner));
+    ok(await member.client.from("build_again").update({ answer: false }).eq("entry_id", entry));
+    ok(await second.client.from("build_again").update({ answer: false }).eq("entry_id", entry));
+    expect(await count(owner, signedOut())).toBe(2);
+    refresh();
+    expect(await count(owner, signedOut())).toBeNull();
+    expect(sql("select schedule from cron.job where jobname = 'build-again-counts'")).toBe("17 0 * * *");
+  });
+
+  it("keeps who said yes closed to the API, and only the database refreshes it", async () => {
+    const { entry } = await newEntry();
+    ok(await answer(member, entry, owner));
+    refresh();
+    for (const client of [owner.client, member.client, admin, signedOut()]) {
+      expect((await client.from("build_again_daily").select("*")).error?.code).toBe("42501");
+      expect((await client.rpc("refresh_build_again_counts")).error).not.toBeNull();
+    }
+    expect((await service.rpc("refresh_build_again_counts")).error).not.toBeNull();
+    await expectNoChange(["build_again_daily"], async () => {
+      expectRefused(await member.client.from("build_again_daily").insert({ ratee_id: member.id, rater_id: owner.id }));
+      await member.client.from("build_again_daily").delete().eq("ratee_id", owner.id);
+    });
   });
 
   it("leaves out hidden people, and says nothing about a hidden person to others", async () => {
     const { entry } = await newEntry();
     ok(await answer(member, entry, owner));
     ok(await answer(second, entry, owner));
+    refresh();
     ok(await service.from("profiles").update({ hidden_at: new Date().toISOString() }).eq("id", second.id));
     expect(await count(owner)).toBeNull();
     ok(await service.from("profiles").update({ hidden_at: null }).eq("id", second.id));
@@ -158,10 +215,13 @@ describe("the public count", () => {
     ok(await answer(leaver, entry, owner));
     ok(await answer(member, entry, owner));
     ok(await answer(member, entry, leaver));
+    refresh();
     expect(await count(owner)).toBe(2);
     ok(await leaver.client.rpc("delete_my_account"));
     expect(await count(owner)).toBeNull();
-    expect(sql(`select count(*) from build_again where rater_id = '${leaver.id}' or ratee_id = '${leaver.id}'`)).toBe("0");
+    for (const table of ["build_again", "build_again_daily"]) {
+      expect(sql(`select count(*) from ${table} where rater_id = '${leaver.id}' or ratee_id = '${leaver.id}'`), table).toBe("0");
+    }
   });
 });
 

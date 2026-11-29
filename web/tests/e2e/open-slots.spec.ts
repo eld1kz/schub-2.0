@@ -19,7 +19,7 @@ test("a visitor asks to join from the open slot, on the team page and from a tea
   await dialog.getByRole("button", { name: "Close" }).click();
 
   await page.goto("/teams");
-  await page.getByRole("link", { name: "Open spot: Design" }).first().click();
+  await page.getByRole("link", { name: "Open spot: Design", exact: true }).first().click();
   await expect(page).toHaveURL(/\/teams\/[^/]+\?role=Design$/);
   await expect(page.getByRole("dialog", { name: "Apply for Design" })).toBeVisible();
 });

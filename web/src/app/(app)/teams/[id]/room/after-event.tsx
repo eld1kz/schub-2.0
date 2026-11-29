@@ -52,7 +52,7 @@ export async function AfterEvent({ supabase, teamId, entryId, status, ownProject
         {teammates.length > 0 && (
           <div className="w-full">
             <h3 className="text-base font-semibold">Would you build with them again?</h3>
-            <p className="mt-1 text-meta text-ink2">Only you see your answers. A profile shows how many said yes, from 2 people up.</p>
+            <p className="mt-1 text-meta text-ink2">Only you see your answers. A profile shows how many said yes, from 2 people up, updated once a day.</p>
             <ul className="mt-2 border-t border-border">
               {teammates.map((p) => <BuildAgain key={p.id} entryId={entryId} personId={p.id} name={p.name} answer={answers.get(p.id) ?? null} />)}
             </ul>

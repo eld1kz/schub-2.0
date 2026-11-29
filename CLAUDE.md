@@ -118,7 +118,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `share-photos`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -199,7 +199,9 @@ Tables:
   - `profiles.timezone` — saved from the browser (`set_my_timezone`); deliberately not selectable by anyone
   - After the event (`build-again.sql`): `build_again` — "Would you build with them again?", per rater, teammate and
     frozen entry. Only the rater reads or writes their answers, admins included; never show one, or a "no".
-    `build_again_count(person)` is the public count of distinct yeses, null below 2. `entry_all_yes(entry)` picks the
+    `build_again_count(person)` is the public count of distinct yeses from a copy
+    refreshed once a day (`build_again_daily`, closed to the API; `build-again-daily.sql`), without the viewer's own,
+    null below 2. `entry_all_yes(entry)` picks the
     room's suggestion (next events, else Find teams). A submitted or placed entry opens the shared project too.
     `send_after_event_prompts` prompts each member once per frozen entry (`entry_members.prompted_at`)
   - pg_cron, every 15 minutes: `send_deadline_reminders`, `send_checkin_reminders` (from 20:00 local). Local

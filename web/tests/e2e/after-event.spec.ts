@@ -1,5 +1,7 @@
 // After the event (supabase/build-again.sql): the room asks who you'd build with again, suggests what's next, and the
-// profile counts the yeses from 2 up
+// profile counts the yeses from 2 up, once a day, without the viewer's own
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { id, service as serviceClient, signInAs } from "./auth";
 
@@ -35,10 +37,18 @@ test("a submitted entry asks about teammates; two yeses show on the profile", as
     // Not everyone has said yes to everyone
     await expect(after.getByRole("link", { name: "Find teams" })).toBeVisible();
 
+    // The daily job, run in the local database's container
+    const container = `supabase_db_${readFileSync("supabase/config.toml", "utf8").match(/^project_id = "(.*)"/m)?.[1]}`;
+    execFileSync("docker", ["exec", container, "psql", "-U", "postgres", "-d", "postgres", "-c", "select refresh_build_again_counts()"]);
+    // Your own yes isn't in the count you see, so only one other is left
+    const line = page.getByText("2 teammates would build with them again");
     await page.goto(`/u/${id(3)}`);
-    await expect(page.getByText("2 teammates would build with them again")).toBeVisible();
-    await page.goto(`/u/${id(2)}`);
-    await expect(page.getByText("would build with them again")).toBeHidden();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(line).toBeHidden();
+    await page.context().clearCookies();
+    await signInAs(page.context(), 4);
+    await page.goto(`/u/${id(3)}`);
+    await expect(line).toBeVisible();
   } finally {
     await service.from("teams").delete().eq("id", teamId);
   }
