@@ -8,7 +8,7 @@ import { pick } from "./combobox";
 // (Fakename Growth Squad, owner 11) as fake.
 const team5 = "00000000-0000-4000-a000-000000000005";
 const grant = "00000000-0000-4000-9000-000000000003";
-const pages = ["/admin", "/admin/reports", "/admin/imports", "/admin/people", `/admin/people/${id(13)}`, "/admin/events", `/admin/events/${grant}`, "/admin/log"];
+const pages = ["/admin", "/admin/reports", "/admin/feedback", "/admin/imports", "/admin/people", `/admin/people/${id(13)}`, "/admin/events", `/admin/events/${grant}`, "/admin/log"];
 
 const logCount = async () => (await service().from("admin_actions").select("id", { count: "exact", head: true })).count ?? 0;
 
