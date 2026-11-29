@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { requireUser } from "@/lib/supabase/server";
 import { PeopleTabs } from "./people-tabs";
-import { PageHeader } from "@/components/ui";
+import { MonoLabel, PageHeader } from "@/components/ui";
 
 // Incoming requests waiting on you, for the Requests tab
 async function TabsWithCount() {
@@ -14,11 +14,11 @@ async function TabsWithCount() {
 export default function PeopleLayout({ children }: LayoutProps<"/people">) {
   return (
     <div>
-      <PageHeader title="People" className="pb-4 sm:pb-6" />
+      <PageHeader big title="People" eyebrow={<MonoLabel as="p" tone="muted">Students who build</MonoLabel>} className="pb-6 sm:pb-12" />
       <Suspense fallback={<PeopleTabs requests={0} />}>
         <TabsWithCount />
       </Suspense>
-      <div className="pt-6 sm:pt-8">{children}</div>
+      <div className="animate-enter enter-delay-1 pt-6 sm:pt-8">{children}</div>
     </div>
   );
 }

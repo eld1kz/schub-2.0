@@ -4,7 +4,7 @@ import { respond, withdrawRequest } from "@/app/actions";
 import { awardedIds } from "@/lib/awards";
 import { isShown } from "@/lib/connections";
 import { PersonRow } from "../person-row";
-import { AnswerButtons, SubmitButton, ButtonLink, EmptyState } from "@/components/ui";
+import { AnswerButtons, SubmitButton, ButtonLink, EmptyState, Section } from "@/components/ui";
 
 type Person = { name: string; headline: string; avatar_url: string; open_to_collaborate: boolean; hidden_at: string | null } | null;
 type Request = { id: string; sender_id: string; receiver_id: string; created_at: string; sender: Person; receiver: Person };
@@ -12,14 +12,6 @@ type Request = { id: string; sender_id: string; receiver_id: string; created_at:
 export const instant = false;
 
 const sent = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-
-function Heading({ title, count }: { title: string; count: number }) {
-  return (
-    <h2 className="mb-4 text-base font-semibold">
-      {title} <span className="font-normal text-muted">{count}</span>
-    </h2>
-  );
-}
 
 // Pending requests: the ones waiting on you, and the ones you sent. Accepting moves the person to Connections.
 export default async function RequestsPage() {
@@ -44,9 +36,8 @@ export default async function RequestsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <section>
-        <Heading title="Received" count={received.length} />
+    <div>
+      <Section stacked title="Received" count={received.length}>
         {received.length === 0 ? (
           <EmptyState icon={Inbox} action={<ButtonLink href="/people/connections" variant="secondary" size="sm">See your connections</ButtonLink>}>Nothing waiting on you.</EmptyState>
         ) : (
@@ -67,10 +58,9 @@ export default async function RequestsPage() {
             </PersonRow>
           ))
         )}
-      </section>
+      </Section>
 
-      <section>
-        <Heading title="Sent" count={sentByMe.length} />
+      <Section stacked title="Sent" count={sentByMe.length}>
         {sentByMe.length === 0 ? (
           <EmptyState icon={UserPlus} action={<ButtonLink href="/people" variant="secondary" size="sm">Find people</ButtonLink>}>No requests waiting on others.</EmptyState>
         ) : (
@@ -89,7 +79,7 @@ export default async function RequestsPage() {
             </PersonRow>
           ))
         )}
-      </section>
+      </Section>
     </div>
   );
 }
