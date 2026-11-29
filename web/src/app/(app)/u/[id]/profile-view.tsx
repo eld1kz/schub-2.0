@@ -65,6 +65,8 @@ type Props = {
   sharedProjects: { project: SharedProject; hidden: boolean }[];
   // Team projects waiting for your answer, on your own page
   pendingShared: SharedProject[];
+  // Teammates who would build with them again; null below 2
+  buildAgain: number | null;
   experiences: Experience[];
   // `built`: the title of what the team built, when it's on this profile
   teams: { id: string; title: string; role: string; built?: string }[];
@@ -152,7 +154,7 @@ function ConnectionStack({ people }: { people: Connection[] }) {
   );
 }
 
-export function ProfileView({ id, profile: p, canEdit, owner, action, contact, projects, awards, pendingAwards, awardOptions, sharedProjects, pendingShared, experiences, teams, events, ideas, connections, suggestions, report }: Props) {
+export function ProfileView({ id, profile: p, canEdit, owner, action, contact, projects, awards, pendingAwards, awardOptions, sharedProjects, pendingShared, buildAgain, experiences, teams, events, ideas, connections, suggestions, report }: Props) {
   const links = [
     { label: "GitHub", href: webLink(p.github) },
     { label: "LinkedIn", href: webLink(p.linkedin) },
@@ -201,6 +203,7 @@ export function ProfileView({ id, profile: p, canEdit, owner, action, contact, p
                 <p className="text-sm text-muted">Open to: pick the roles you&apos;d join as in Edit intro</p>
               )}
               {workStyle && <p className="text-sm text-ink2 sm:text-base">{workStyle}</p>}
+              {buildAgain && <p className="text-sm font-medium sm:text-base">{buildAgain} teammates would build with them again</p>}
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-3 sm:mt-4">
                 {canEdit ? (
                   <OpenToTeamSwitch open={p.open_to_collaborate} />

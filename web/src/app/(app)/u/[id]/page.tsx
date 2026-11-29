@@ -29,7 +29,7 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
   const canEdit = isSelf && !isGuest;
   // "?as=visitor": the owner sees the page without edit controls, empty sections or contact details
   const preview = canEdit && as === "visitor";
-  const [profile, ideas, myConnections, contacts, projects, experiences, owned, joined, looking, connections, mine, people, ownAwards, tags, opportunities, shared, myReport] = await Promise.all([
+  const [profile, ideas, myConnections, contacts, projects, experiences, owned, joined, looking, connections, mine, people, ownAwards, tags, opportunities, shared, myReport, buildAgain] = await Promise.all([
     supabase
       .from("profiles")
       .select("name, headline, university, graduation_year, bio, skills, interests, looking_for, goals, open_to_collaborate, wanted_roles, languages, hours_per_week, work_mode, city, avatar_url, github, linkedin, website, hidden_at")
@@ -69,6 +69,8 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
     supabase.from("team_project_members").select(`status, hidden, project:team_projects(${sharedProjectColumns})`).eq("user_id", id).in("status", ["confirmed", "pending"]),
     // Whether you already reported this profile
     isSelf || isGuest ? { data: null } : supabase.from("reports").select("reason").eq("target_type", "person").eq("target_id", id).eq("reporter_id", userId).maybeSingle(),
+    // How many teammates would build with them again; null below 2 (supabase/build-again.sql)
+    supabase.rpc("build_again_count", { person: id }),
   ]);
   const p = profile.data as (ProfileData & { hidden_at: string | null }) | null;
   if (!p) notFound();
@@ -130,6 +132,7 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
       experiences={sortExperiences((experiences.data ?? []) as unknown as Experience[])}
       teams={teams}
       events={events}
+      buildAgain={buildAgain.data as number | null}
       ideas={ideas.data ?? []}
       connections={(connections.data ?? []) as Connection[]}
       suggestions={suggestions}

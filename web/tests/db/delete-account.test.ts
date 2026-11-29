@@ -89,6 +89,11 @@ describe("delete_my_account", () => {
     // An idea and a vote (supabase/team-ideas.sql)
     const idea = must(await service.from("team_ideas").insert({ team_id: team, author_id: owner.id, title: "Leaver's idea" }).select("id").single()).id;
     ok(await service.from("team_idea_votes").insert({ idea_id: idea, user_id: owner.id }));
+    // "Would you build with them again?" (supabase/build-again.sql), both ways
+    ok(await service.from("build_again").insert([
+      { entry_id: entry, rater_id: owner.id, ratee_id: first.id, answer: true },
+      { entry_id: entry, rater_id: first.id, ratee_id: owner.id, answer: true },
+    ]));
 
     // Everything above really points at the owner before the deletion
     const before = userColumns().map((col) => Number(sql(`select count(*) from ${col.split(".")[0]} where ${col.split(".")[1]} = '${owner.id}'`)));
@@ -100,7 +105,7 @@ describe("delete_my_account", () => {
 
   it("leaves no row anywhere that references the user", async () => {
     const columns = userColumns();
-    expect(columns.length).toBeGreaterThanOrEqual(17);
+    expect(columns.length).toBeGreaterThanOrEqual(19);
     for (const col of columns) {
       const [table, column] = col.split(".");
       expect(Number(sql(`select count(*) from ${table} where ${column} = '${owner.id}'`)), col).toBe(0);

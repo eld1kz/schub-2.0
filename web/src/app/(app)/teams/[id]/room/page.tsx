@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
-import { daysLabel, daysUntil, formatDay } from "@/lib/opportunities";
+import { daysLabel, daysUntil, formatDay, today as utcToday } from "@/lib/opportunities";
 import { checklist, firstRoom, offerSubmitted, roomColumns, roomDates, roomDue, roomFrozen, roomOver, roomTitle, type Room, type TaskRow } from "@/lib/room";
 import { setEntryStatus } from "@/app/actions";
 import { ActionButton, EmptyState, MonoLabel, Section, ToastProvider, toggleChipClass } from "@/components/ui";
 import { EntryStatusControl, EntryStatusLabel } from "../../../entry-status";
 import { TeamTabs } from "../team-tabs";
+import { AfterEvent } from "./after-event";
 import { CheckinFeed, type Checkin } from "./checkin-feed";
 import { CheckinForm } from "./checkin-form";
 import { Checklist } from "./checklist";
@@ -137,6 +138,20 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
             {canStart && <ProjectDialog teamId={id} today={today} />}
           </div>
         </Section>
+
+        {/* The database's date, which decides who may answer */}
+        {roomFrozen(room, utcToday()) && (
+          <AfterEvent
+            supabase={supabase}
+            teamId={id}
+            entryId={room.id}
+            status={room.status}
+            ownProject={room.opportunity_id === null}
+            userId={userId}
+            isOwner={isOwner}
+            teammates={people.filter((p) => !p.left && p.id !== userId)}
+          />
+        )}
 
         <Kickoff entryId={room.id} card={kickoff.data as KickoffCard | null} people={people} />
 
