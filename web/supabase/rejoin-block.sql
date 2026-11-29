@@ -167,7 +167,7 @@ begin
     raise exception '%', blocker using errcode = 'P0001';
   end if;
   leaving := display_name(me);
-  -- Read by forget_reports above, until this transaction ends
+  -- Read by forget_reports (leaving.sql), until this transaction ends
   perform set_config('schub.leaving', 'on', true);
 
   -- Project images in your folder go with your files. The app clears them first, which a suspended member can't.
