@@ -94,6 +94,7 @@ describe("delete_my_account", () => {
       { entry_id: entry, rater_id: owner.id, ratee_id: first.id, answer: true },
       { entry_id: entry, rater_id: first.id, ratee_id: owner.id, answer: true },
     ]));
+    sql("select refresh_build_again_counts()");
 
     // Everything above really points at the owner before the deletion
     const before = userColumns().map((col) => Number(sql(`select count(*) from ${col.split(".")[0]} where ${col.split(".")[1]} = '${owner.id}'`)));
@@ -105,7 +106,7 @@ describe("delete_my_account", () => {
 
   it("leaves no row anywhere that references the user", async () => {
     const columns = userColumns();
-    expect(columns.length).toBeGreaterThanOrEqual(19);
+    expect(columns.length).toBeGreaterThanOrEqual(21);
     for (const col of columns) {
       const [table, column] = col.split(".");
       expect(Number(sql(`select count(*) from ${table} where ${column} = '${owner.id}'`)), col).toBe(0);
