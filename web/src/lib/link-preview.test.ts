@@ -70,3 +70,23 @@ describe("readEventPage", () => {
     expect(foundDetails(readEventPage(page(ld({ "@type": "Event", name: "Z", startDate: "2027-01-01" }))))).toBe(true);
   });
 });
+
+// A member can point "Fill from link" at any page they host, so reading one must stay quick whatever it holds
+describe("hostile pages", () => {
+  const full = (unit: string) => unit.repeat(Math.ceil(1_000_000 / unit.length));
+  const ldPage = (location: unknown) => ld({ "@type": "Event", name: "Long", location });
+
+  it.each([
+    ["unclosed meta tags", full("<meta ")],
+    ["unclosed title tags", full("<title ")],
+    ["titles never closed", full("<title>")],
+    ["unclosed script tags", full("<script ")],
+    ["scripts never closed", full('<script type="application/ld+json">')],
+    ["a place that is a million dots", ldPage(`${".".repeat(1_000_000)}x`)],
+    ["an address that is a million dots", ldPage({ "@type": "Place", address: `${".".repeat(1_000_000)}x` })],
+  ])("reads %s in under a second", (_, html) => {
+    const started = performance.now();
+    readEventPage(html);
+    expect(performance.now() - started).toBeLessThan(1000);
+  }, 200_000);
+});

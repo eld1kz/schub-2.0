@@ -128,3 +128,10 @@ describe("fetchPage", () => {
     expect(await fetchPage("https://public.example/", page({ "https://public.example/": { contentType: "application/pdf" } }))).toBeNull();
   });
 });
+
+// KNOWN ISSUE: older and tunnelling IPv6 forms count as public. Hosts without those routes can't reach them.
+it.fails("KNOWN ISSUE: IPv6 forms that carry a private IPv4 address aren't public", () => {
+  for (const address of ["2002:7f00:1::", "2002:a9fe:a9fe::", "::7f00:1", "::ffff:0:127.0.0.1", "fec0::1"]) {
+    expect(isPublicAddress(address), address).toBe(false);
+  }
+});

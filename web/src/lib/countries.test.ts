@@ -42,3 +42,11 @@ describe("cityIn and countryName", () => {
     expect(countryName("XX")).toBe("");
   });
 });
+
+// Cities and addresses come from members and from imported sites
+it("stays quick on a long run of dots", () => {
+  const started = performance.now();
+  expect(countryOf(`${".".repeat(100_000)}x`)).toBeNull();
+  expect(countryOf("Seoul, South Korea. . .")).toBe("KR");
+  expect(performance.now() - started).toBeLessThan(1000);
+});
