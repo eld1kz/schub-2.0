@@ -86,6 +86,9 @@ describe("delete_my_account", () => {
     ok(await first.client.from("room_tasks").update({ done: false }).eq("entry_id", entry));
     ok(await first.client.from("room_tasks").update({ assignee: first.id }).eq("entry_id", entry));
     ok(await first.client.from("room_tasks").update({ assignee: owner.id }).eq("entry_id", entry));
+    // An idea and a vote (supabase/team-ideas.sql)
+    const idea = must(await service.from("team_ideas").insert({ team_id: team, author_id: owner.id, title: "Leaver's idea" }).select("id").single()).id;
+    ok(await service.from("team_idea_votes").insert({ idea_id: idea, user_id: owner.id }));
 
     // Everything above really points at the owner before the deletion
     const before = userColumns().map((col) => Number(sql(`select count(*) from ${col.split(".")[0]} where ${col.split(".")[1]} = '${owner.id}'`)));

@@ -7,6 +7,7 @@ export const allTables = [
   "teams", "team_applications", "projects", "experiences", "awards", "award_teammates", "notifications", "admins",
   "suspensions", "admin_actions", "app_secrets", "blocked_identities",
   "team_entries", "entry_members", "room_tasks", "team_links", "checkins", "room_kickoffs", "room_activity",
+  "team_ideas", "team_idea_votes",
 ];
 
 // One plausible row per table, written as `me`
@@ -37,6 +38,8 @@ export const newRows = (me: string): Record<string, Record<string, unknown>> => 
   checkins: { entry_id: opportunityId(1), user_id: me, done: "Guest" },
   room_kickoffs: { entry_id: opportunityId(1) },
   room_activity: { entry_id: opportunityId(1), kind: "joined" },
+  team_ideas: { team_id: teamId(2), author_id: me, title: "Guest idea" },
+  team_idea_votes: { idea_id: opportunityId(1), user_id: me },
 });
 
 // A change to every row: each table has at least one of these columns
@@ -48,6 +51,7 @@ const updates: Record<string, Record<string, unknown>> = {
   notifications: { read: true }, admins: { user_id: A }, suspensions: { reason: "Changed" }, admin_actions: { reason: "Changed" }, app_secrets: { value: "changed-changed-changed" }, blocked_identities: { hash: "changed" },
   team_entries: { status: "placed" }, entry_members: { role: "Hacked" }, room_tasks: { done: true }, team_links: { title: "Hacked" },
   checkins: { done: "Hacked" }, room_kickoffs: { chat_url: "" }, room_activity: { kind: "left" },
+  team_ideas: { picked_at: "2030-01-01" }, team_idea_votes: { user_id: A },
 };
 
 // Matches every row (each of these columns is never null)

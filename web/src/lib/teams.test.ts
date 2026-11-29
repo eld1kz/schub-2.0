@@ -5,6 +5,8 @@ const person = (id: string, university = ""): Member => ({ id, name: `Person ${i
 const team = (over: Partial<TeamSummary> = {}): TeamSummary => ({
   id: "t",
   title: "T",
+  idea_status: "set",
+  focus_areas: [],
   roles: ["Backend", "Designer"],
   languages: [],
   work_mode: "",

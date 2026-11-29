@@ -29,9 +29,14 @@ function TaskLine({ entryId, task, people }: { entryId: string; task: Task; peop
         <div className="w-40">
           <Combobox label={`Who does "${task.title}"`} placeholder="Nobody yet" required={false} small value={shown.assignee ?? ""} onChange={(assignee) => change({ assignee: assignee || null })} options={options} />
         </div>
-        <IconButton label={`Remove "${task.title}"`} onClick={() => confirm("Remove this task?") && change({ removed: true })}>
-          <Icon icon={X} />
-        </IconButton>
+        {task.fixed ? (
+          // Keeps the dropdowns in one column
+          <span aria-hidden className="w-8.5" />
+        ) : (
+          <IconButton label={`Remove "${task.title}"`} onClick={() => confirm("Remove this task?") && change({ removed: true })}>
+            <Icon icon={X} />
+          </IconButton>
+        )}
       </CheckRow>
       {error && <ErrorText under>{error}</ErrorText>}
     </div>

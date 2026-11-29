@@ -15,6 +15,8 @@ import { Placement } from "../../u/[id]/awards";
 import { EntryStatusControl, EntryStatusLabel } from "../../entry-status";
 import { SharedProjectEdit } from "./shared-project-edit";
 import { TeamEdit } from "./team-edit";
+import { IdeaOpen } from "../../idea-open";
+import type { IdeaStatus } from "@/lib/ideas";
 import { SignInButton } from "../../sign-in";
 import { EditDialog } from "../../u/[id]/edit-dialog";
 
@@ -99,6 +101,9 @@ export type Team = {
   id: string;
   title: string;
   description: string;
+  // "open": no idea yet (lib/ideas.ts); the title is the team's name and the focus areas stand where the pitch would
+  idea_status: IdeaStatus;
+  focus_areas: string[];
   roles: string[];
   // Optional notes on open roles, by role
   role_notes: Record<string, string>;
@@ -210,7 +215,11 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
             {isOwner && <TeamEdit team={t} applications={applications} />}
           </div>
           {tabs}
-          {t.description && <p className="max-w-prose text-base leading-relaxed text-pretty whitespace-pre-wrap">{t.description}</p>}
+          {t.idea_status === "open" ? (
+            <IdeaOpen areas={t.focus_areas} />
+          ) : (
+            t.description && <p className="max-w-prose text-base leading-relaxed text-pretty whitespace-pre-wrap">{t.description}</p>
+          )}
           {(t.languages.length > 0 || t.work_mode) && (
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink2">
               {t.languages.length > 0 && <span><span className="text-muted">Team language:</span> <span className="font-medium text-foreground">{t.languages.join(", ")}</span></span>}

@@ -4,6 +4,7 @@ import { openRoles } from "@/lib/teams";
 import { CheckChip, Combobox, FieldLabel, Input, Textarea, FieldError } from "@/components/ui";
 import { EditDialog } from "../../u/[id]/edit-dialog";
 import { RoleFields } from "../new/role-fields";
+import { FocusFields } from "../new/focus-fields";
 import type { Application, Team } from "./team-view";
 
 // The owner's edit modal for the team, like the profile's section modals
@@ -13,14 +14,19 @@ export function TeamEdit({ team: t, applications }: { team: Team; applications: 
     <EditDialog title="Edit team" trigger="edit" label="Edit team" note="Removing a role declines its pending applications and invitations" save={updateTeam.bind(null, t.id)} tall>
       <div className="space-y-4 py-6">
         <div data-missing="The name should be 3 to 120 characters.">
-          <FieldLabel htmlFor="title" required>What are you building?</FieldLabel>
+          <FieldLabel htmlFor="title" required>{t.idea_status === "open" ? "Team name" : "What are you building?"}</FieldLabel>
           <Input id="title" name="title" defaultValue={t.title} required minLength={3} maxLength={120} />
           <FieldError field="title" />
         </div>
-        <div>
-          <FieldLabel htmlFor="description" optional>More about it</FieldLabel>
-          <Textarea id="description" name="description" rows={4} defaultValue={t.description} maxLength={2000} />
-        </div>
+        {/* Without an idea there's no pitch to edit: picking one writes it */}
+        {t.idea_status === "open" ? (
+          <FocusFields picked={t.focus_areas} />
+        ) : (
+          <div>
+            <FieldLabel htmlFor="description" optional>More about it</FieldLabel>
+            <Textarea id="description" name="description" rows={4} defaultValue={t.description} maxLength={2000} />
+          </div>
+        )}
         <RoleFields initial={{ roles: t.roles, notes: t.role_notes }} locked={t.roles.filter((r) => !open.includes(r))} />
         <fieldset>
           <FieldLabel as="legend" optional="optional, one or more">Team language</FieldLabel>

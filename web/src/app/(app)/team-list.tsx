@@ -6,6 +6,7 @@ import { memberSummary, openRoles, recruitingRoles, teamMembers, universitiesLab
 import { storyVersion } from "@/lib/story";
 import { workModeLabel } from "@/lib/languages";
 import { AwardMark } from "./award-mark";
+import { IdeaOpen } from "./idea-open";
 import { EntryStatusLabel } from "./entry-status";
 import { ShareTeamButton } from "./share-team";
 import { PersonLink } from "./person-link";
@@ -82,6 +83,7 @@ export function TeamList({ teams, userId, awarded, applied, connections = new Se
             <h3 className="text-lg leading-snug font-semibold text-pretty">
               <Link href={`/teams/${t.id}`} data-row-main className="hover:text-accent">{t.title}</Link>
             </h3>
+            {t.idea_status === "open" && <IdeaOpen areas={t.focus_areas} />}
             <div className="py-1">
               <TeamRowSlots slots={toSlots(t, userId, connections)} closed={open.length === 0 && openRoles(t).length > 0} />
             </div>
