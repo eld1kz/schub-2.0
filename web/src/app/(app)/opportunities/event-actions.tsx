@@ -60,7 +60,7 @@ export function EventActions({ event, userId, isGuest, looking, entered, enterab
         <Link href={`/teams/${entered.teamId}`} className="font-semibold hover:text-accent">{entered.title}</Link>
         {(compact || !entered.owner) && <> · <EntryStatusLabel status={entered.status} /></>}
       </p>
-      {!compact && entered.owner && <EntryStatusControl teamId={entered.teamId} teamTitle={entered.title} event={event} status={entered.status} userId={userId} />}
+      {!compact && entered.owner && <EntryStatusControl entryId={entered.entryId} teamTitle={entered.title} event={event} status={entered.status} userId={userId} />}
     </div>
   );
 

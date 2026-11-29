@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Pencil, Briefcase } from "lucide-react";
-import { Avatar, Button, ButtonLink, CheckChip, Chip, ChipList, CloseIcon, Combobox, ComboboxPanel, EmptyState, ErrorText, Field, FieldLabel, IconButton, Input, MonoLabel, PageHeader, PageSkeleton, Row, Section, SectionTitle, Skeleton, Switch, Tabs, Textarea, Timeline, TimelineEntry, ToastMessage, ToggleChip, type AvatarSize, type ButtonSize, type ButtonVariant, type ComboboxOption, Icon, RowKeys } from "@/components/ui";
+import { Avatar, Button, ButtonLink, CheckRow, CheckChip, Chip, ChipList, CloseIcon, Combobox, ComboboxPanel, EmptyState, ErrorText, Field, FieldLabel, IconButton, Input, MonoLabel, PageHeader, PageSkeleton, Row, Section, SectionTitle, Skeleton, Switch, Tabs, Textarea, Timeline, TimelineEntry, ToastMessage, ToggleChip, type AvatarSize, type ButtonSize, type ButtonVariant, type ComboboxOption, Icon, RowKeys } from "@/components/ui";
 import { ModalDemo } from "./modal-demo";
 import { SlotsDemo } from "./slots-demo";
 import { AnswerDemo, ConnectDemo, HoverDemo, LoadingDemo, PaletteDemo, PopDemo, TabsDemo, ToastDemo } from "./motion-demo";
@@ -203,6 +203,12 @@ export function Sheet({ scheme }: { scheme: "light" | "dark" }) {
           </div>
           <Switch name={id("d-switch-on")} label="On" defaultChecked />
           <Switch name={id("d-switch-off")} label="Off" defaultChecked={false} />
+          <div>
+            <CheckRow label="A task to do" checked={false} onChange={() => {}} />
+            <CheckRow label="A ticked task" checked onChange={() => {}}>
+              <Button type="button" variant="quiet" size="sm">Remove</Button>
+            </CheckRow>
+          </div>
           <ErrorText>An error under a field or in a row</ErrorText>
           <ErrorText size="sm">An error for the whole form</ErrorText>
         </div>

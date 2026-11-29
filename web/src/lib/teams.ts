@@ -13,9 +13,10 @@ export const isEntryStatus = (s: unknown): s is EntryStatus => typeof s === "str
 
 // `url`: the official page, where teams register
 export type TeamEvent = { id: string; title: string; url: string; deadline: string | null; starts_at: string | null; ends_at: string | null };
-// `opportunity` is null when the event can't be read (hidden after reports, or removed)
-export type Entry = { status: EntryStatus; created_at: string; opportunity: TeamEvent | null };
-export const entryColumns = "status, created_at, opportunity:opportunities(id, title, url, deadline, starts_at, ends_at)";
+// `opportunity` is null for the team's own project (supabase/team-room.sql, only its members read it), and when the
+// event can't be read (hidden after reports, or removed)
+export type Entry = { id: string; status: EntryStatus; created_at: string; opportunity: TeamEvent | null };
+export const entryColumns = "id, status, created_at, opportunity:opportunities(id, title, url, deadline, starts_at, ends_at)";
 
 // A team's current event: its soonest upcoming entry, else the one that ended last; null with no entries
 export function currentEntry(entries: Entry[], day: string) {
@@ -109,16 +110,16 @@ export type MyTeam = {
   owner: boolean;
   roles: string[];
   team_applications: { role: string; status: string }[];
-  team_entries: { opportunity_id: string; status: EntryStatus }[];
+  team_entries: { id: string; opportunity_id: string | null; status: EntryStatus }[];
 };
 
 // Your team in an event: one you started, else one you're on
-export type MyEntry = { teamId: string; title: string; status: EntryStatus; owner: boolean };
+export type MyEntry = { entryId: string; teamId: string; title: string; status: EntryStatus; owner: boolean };
 // One of your teams that hasn't entered an event yet: its open roles, and the ones someone was accepted for
 export type EnterableTeam = { id: string; title: string; open: string[]; filled: string[] };
 
 export async function myTeams(supabase: Client, userId: string): Promise<MyTeam[]> {
-  const columns = "id, title, roles, owner_id, team_applications(role, status), team_entries(opportunity_id, status)";
+  const columns = "id, title, roles, owner_id, team_applications(role, status), team_entries(id, opportunity_id, status)";
   const [owned, joined] = await Promise.all([
     supabase.from("teams").select(columns).eq("owner_id", userId).order("created_at", { ascending: false }),
     supabase.from("team_applications").select(`team:teams(${columns})`).eq("user_id", userId).eq("status", "accepted"),
@@ -132,8 +133,8 @@ export async function myTeams(supabase: Client, userId: string): Promise<MyTeam[
 export function eventState(teams: MyTeam[], eventId: string): { entered: MyEntry | null; enterable: EnterableTeam[] } {
   const entryIn = (t: MyTeam) => t.team_entries.find((e) => e.opportunity_id === eventId);
   const mine = teams.find((t) => t.owner && entryIn(t)) ?? teams.find((t) => entryIn(t));
-  const status = mine && entryIn(mine)?.status;
-  const entered = mine && status ? { teamId: mine.id, title: mine.title, status, owner: mine.owner } : null;
+  const entry = mine && entryIn(mine);
+  const entered = mine && entry ? { entryId: entry.id, teamId: mine.id, title: mine.title, status: entry.status, owner: mine.owner } : null;
   const enterable = teams
     .filter((t) => t.owner && !entryIn(t))
     .map((t) => {

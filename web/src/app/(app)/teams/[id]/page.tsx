@@ -11,6 +11,7 @@ import { storyLang, storyVersion } from "@/lib/story";
 import { adminAccess } from "@/lib/admin";
 import { ReportLink } from "../../report-link";
 import { TeamView, type Application, type Team } from "./team-view";
+import { TeamTabs } from "./team-tabs";
 
 export const instant = false;
 
@@ -42,7 +43,7 @@ export async function generateMetadata(props: PageProps<"/teams/[id]">): Promise
 export default async function TeamPage(props: PageProps<"/teams/[id]">) {
   const { id } = await props.params;
   const { supabase, userId, isGuest } = await requireUser();
-  const [team, applicationRows, connections, project, awards, myReport] = await Promise.all([
+  const [team, applicationRows, connections, project, awards, myReport, myRooms] = await Promise.all([
     supabase.from("teams").select(`id, title, description, roles, role_notes, languages, work_mode, owner_id, hidden_at, owner:profiles(name, avatar_url, headline, open_to_collaborate, languages), team_entries(${entryColumns})`).eq("id", id).maybeSingle(),
     // Row level security returns accepted members, your own application, and everything if you own the team
     supabase.from("team_applications").select("id, user_id, role, note, status, direction, person:profiles(name, headline, university, skills, avatar_url, open_to_collaborate)").eq("team_id", id).order("created_at"),
@@ -52,6 +53,8 @@ export default async function TeamPage(props: PageProps<"/teams/[id]">) {
     supabase.from("awards").select(awardColumns).eq("team_id", id),
     // Whether you already reported this team
     isGuest ? { data: null } : supabase.from("reports").select("reason").eq("target_type", "team").eq("target_id", id).eq("reporter_id", userId).maybeSingle(),
+    // Whether you're in one of the team's rooms (supabase/team-room.sql)
+    isGuest ? { count: 0 } : supabase.from("entry_members").select("entry_id, entry:team_entries!inner(team_id)", { count: "exact", head: true }).eq("user_id", userId).is("left_at", null).eq("entry.team_id", id),
   ]);
   if (!team.data) notFound();
   const t = withCurrentEvent(team.data as unknown as Omit<Team, "opportunity">, today());
@@ -79,6 +82,8 @@ export default async function TeamPage(props: PageProps<"/teams/[id]">) {
   );
   return (
     <TeamView
+      // The Room tab: for who is in a room, and the owner, who can start one
+      tabs={!isGuest && (t.owner_id === userId || (myRooms.count ?? 0) > 0) && <TeamTabs teamId={id} current="team" />}
       team={t}
       applications={applications}
       userId={userId}

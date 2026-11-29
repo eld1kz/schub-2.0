@@ -9,6 +9,7 @@ import { isEligibility, opportunityTypes } from "@/lib/opportunities";
 import { isCountryCode } from "@/lib/countries";
 import { foundDetails, readEventPage, type Prefill } from "@/lib/link-preview";
 import { isEntryStatus, openRoles } from "@/lib/teams";
+import { CHECKIN_MAX, LINK_TITLE_MAX, TASK_TITLE_MAX, isTemplateKey, type Task } from "@/lib/room";
 import { fetchPage, linkWorks } from "@/lib/link-check";
 import { EXPERIENCE_DESCRIPTION_MAX, EXPERIENCE_TYPES, mediaPath, toLink } from "@/lib/portfolio";
 import { AWARD_DESCRIPTION_MAX, AWARD_TEAMMATES_MAX, PLACEMENTS } from "@/lib/awards";
@@ -791,13 +792,126 @@ export async function enterTeam(opportunityId: string, formData: FormData): Prom
 }
 
 // The owner moves an entry along: going, registered, submitted, placed
-export async function setEntryStatus(teamId: string, opportunityId: string, status: string): Promise<SaveResult> {
+export async function setEntryStatus(entryId: string, status: string): Promise<SaveResult> {
   const { supabase } = await requireMember();
   if (!isEntryStatus(status)) return { error: "Pick a status." };
-  const { data, error } = await supabase.from("team_entries").update({ status }).eq("team_id", teamId).eq("opportunity_id", opportunityId).select("status");
+  const { data, error } = await supabase.from("team_entries").update({ status }).eq("id", entryId).select("status");
   if (error || !data?.length) return { error: "Couldn't change the status. Try again." };
   revalidatePath("/", "layout");
   return {};
+}
+
+// The team room (supabase/team-room.sql): the database lets only the room's members through
+
+const roomSaved = (): SaveResult => {
+  revalidatePath("/", "layout");
+  return {};
+};
+
+// Saved once per browser from the top bar (save-timezone.tsx), for reminders and check-in dates
+export async function saveTimezone(zone: string) {
+  const { supabase } = await requireMember();
+  const { error } = await supabase.rpc("set_my_timezone", { zone: zone.slice(0, 64) });
+  return !error;
+}
+
+export async function startOwnProject(teamId: string, formData: FormData): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const deadline = field(formData, "deadline");
+  if (!deadline) return { error: "Pick a deadline.", field: "deadline" };
+  const { error } = await supabase.from("team_entries").insert({ team_id: teamId, deadline });
+  if (error) {
+    // The daily cap (supabase/moderation.sql)
+    if (error.message.includes("a day")) return { error: error.message };
+    return { error: error.code === "42501" ? "Pick today or a later date." : "Couldn't start the project. Try again.", field: "deadline" };
+  }
+  return roomSaved();
+}
+
+export async function setProjectDeadline(entryId: string, formData: FormData): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const deadline = field(formData, "deadline");
+  if (!deadline) return { error: "Pick a deadline.", field: "deadline" };
+  const { data, error } = await supabase.from("team_entries").update({ deadline }).eq("id", entryId).select("id");
+  return error || !data?.length ? { error: "Couldn't change the deadline. Try again.", field: "deadline" } : roomSaved();
+}
+
+// Ticking, assigning or removing a task. A template task gets its row the first time.
+export async function changeTask(entryId: string, ref: Task["ref"], change: { done?: boolean; assignee?: string | null; removed?: boolean }): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const failed = { error: "Couldn't save the task. Try again." };
+  // Only these three can change, whatever was sent
+  const values = {
+    ...(typeof change.done === "boolean" && { done: change.done }),
+    ...(change.assignee !== undefined && { assignee: change.assignee || null }),
+    ...(typeof change.removed === "boolean" && { removed: change.removed }),
+  };
+  if ("template" in ref) {
+    if (!isTemplateKey(ref.template)) return failed;
+    const { error } = await supabase.from("room_tasks").insert({ entry_id: entryId, source: "template", template_key: ref.template, ...values });
+    // 23505: someone else gave it a row meanwhile, so change that one
+    if (!error) return roomSaved();
+    if (error.code !== "23505") return failed;
+  }
+  const update = supabase.from("room_tasks").update(values).eq("entry_id", entryId);
+  const { data, error } = await ("template" in ref ? update.eq("template_key", ref.template) : update.eq("id", ref.id)).select("id");
+  return error || !data?.length ? failed : roomSaved();
+}
+
+export async function addTask(entryId: string, formData: FormData): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const title = field(formData, "title");
+  if (!title || title.length > TASK_TITLE_MAX) return { error: `Write the task, up to ${TASK_TITLE_MAX} characters.`, field: "title" };
+  const { data: last } = await supabase.from("room_tasks").select("position").eq("entry_id", entryId).order("position", { ascending: false }).limit(1);
+  const { error } = await supabase.from("room_tasks").insert({ entry_id: entryId, title, position: (last?.[0]?.position ?? 0) + 1 });
+  return error ? { error: "Couldn't add the task. Try again." } : roomSaved();
+}
+
+// One a day: posting again changes today's
+export async function saveCheckin(entryId: string, formData: FormData): Promise<SaveResult> {
+  const { supabase, userId } = await requireMember();
+  const values = { done: field(formData, "done"), next: field(formData, "next"), stuck: field(formData, "stuck") };
+  if (!values.done && !values.next && !values.stuck) return { error: "Write something in at least one field.", field: "done" };
+  if (Object.values(values).some((v) => v.length > CHECKIN_MAX)) return { error: `Keep each field to ${CHECKIN_MAX} characters.` };
+  const failed = { error: "Couldn't save your check-in. Try again." };
+  const { error } = await supabase.from("checkins").insert({ entry_id: entryId, user_id: userId, ...values });
+  if (!error) return roomSaved();
+  if (error.code !== "23505") return failed;
+  const { data: today } = await supabase.rpc("my_today");
+  const { data } = await supabase.from("checkins").update(values).eq("entry_id", entryId).eq("user_id", userId).eq("day", today).select("id");
+  return data?.length ? roomSaved() : failed;
+}
+
+export async function saveKickoff(entryId: string, formData: FormData): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const chat = field(formData, "chat_url");
+  const chatUrl = chat ? toLink(chat) : "";
+  if (chat && !chatUrl) return { error: "Enter a web link.", field: "chat_url" };
+  const meeting = field(formData, "next_meeting_at");
+  if (meeting && Number.isNaN(Date.parse(meeting))) return { error: "Pick a date and time.", field: "next_meeting_at" };
+  const values = { decider_id: field(formData, "decider_id") || null, chat_url: chatUrl, next_meeting_at: meeting || null };
+  const failed = { error: saveFailed };
+  const { data, error } = await supabase.from("room_kickoffs").update(values).eq("entry_id", entryId).select("entry_id");
+  if (error) return failed;
+  if (data.length > 0) return roomSaved();
+  const added = await supabase.from("room_kickoffs").insert({ entry_id: entryId, ...values });
+  return added.error ? failed : roomSaved();
+}
+
+export async function addTeamLink(teamId: string, formData: FormData): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const title = field(formData, "title");
+  if (!title || title.length > LINK_TITLE_MAX) return { error: `Name the link, up to ${LINK_TITLE_MAX} characters.`, field: "title" };
+  const url = toLink(field(formData, "url"));
+  if (!url) return { error: "Enter a web link.", field: "url" };
+  const { error } = await supabase.from("team_links").insert({ team_id: teamId, title, url });
+  return error ? { error: "Couldn't add the link. Try again.", field: "url" } : roomSaved();
+}
+
+export async function removeTeamLink(linkId: string): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const { data } = await supabase.from("team_links").delete().eq("id", linkId).select("id");
+  return data?.length ? roomSaved() : { error: "Couldn't remove the link. Try again." };
 }
 
 export async function deleteTeam(id: string) {

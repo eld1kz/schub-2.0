@@ -57,6 +57,8 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
       .neq("id", userId)
       .neq("id", id)
       .order("updated_at", { ascending: false })
+      // Profiles updated at the same moment keep one order, whatever else is written to them
+      .order("id")
       .limit(suggestionPool),
     supabase.from("awards").select(awardColumns).eq("user_id", id),
     // Awards this profile was tagged in: confirmed ones for everyone, and on your own profile the pending ones too
