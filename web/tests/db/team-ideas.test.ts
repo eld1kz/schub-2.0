@@ -1,6 +1,6 @@
 // Teams without an idea yet (supabase/team-ideas.sql): ideas and votes in the room, and the owner's pick
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { expectNoChange, expectRefused, service, signedOut, signInAsAdmin, type Client } from "./helpers";
+import { expectNoChange, expectRefused, service, signedOut, signInAsAdmin, sql, type Client } from "./helpers";
 
 type Person = { id: string; client: Client };
 
@@ -169,6 +169,48 @@ describe("picking the idea", () => {
     const { team } = await newTeam();
     ok(await service.from("teams").update({ idea_status: "set" }).eq("id", team));
     expectRefused(await propose(member, team));
+  });
+});
+
+describe("a room without an event", () => {
+  it("an open-idea team's owner starts a project with no deadline, which can be set later but not removed", async () => {
+    const team = must(await owner.client.from("teams").insert({ owner_id: owner.id, title: "No event yet", roles: ["ML"], idea_status: "open" }).select("id").single()).id as string;
+    teams.push(team);
+    expectRefused(await member.client.from("team_entries").insert({ team_id: team }));
+    const entry = must(await owner.client.from("team_entries").insert({ team_id: team }).select("id, deadline").single());
+    expect(entry.deadline).toBeNull();
+    // Open at once: ideas can be proposed, and the room takes new members
+    ok(await propose(owner, team));
+    ok(await service.from("team_applications").insert({ team_id: team, user_id: member.id, role: "ML", status: "accepted" }));
+    ok(await propose(member, team, "Second idea"));
+    ok(await owner.client.from("team_entries").update({ deadline: soon }).eq("id", entry.id));
+    await expectNoChange(["team_entries"], async () => {
+      expectRefused(await owner.client.from("team_entries").update({ deadline: null }).eq("id", entry.id));
+    });
+  });
+
+  it("sends no check-in reminder until the project has a deadline", async () => {
+    const team = must(await owner.client.from("teams").insert({ owner_id: owner.id, title: "Quiet room", roles: ["ML"], idea_status: "open" }).select("id").single()).id as string;
+    teams.push(team);
+    const entry = must(await owner.client.from("team_entries").insert({ team_id: team }).select("id").single()).id as string;
+    ok(await service.from("profiles").update({ timezone: "UTC" }).eq("id", owner.id));
+    const reminded = async () => {
+      sql(`select send_checkin_reminders('${new Date().toISOString().slice(0, 10)}T20:30:00Z')`);
+      return must(await service.from("notifications").select("user_id").eq("type", "room_checkin").like("link", `%${entry}`));
+    };
+    try {
+      expect(await reminded()).toEqual([]);
+      ok(await owner.client.from("team_entries").update({ deadline: soon }).eq("id", entry));
+      expect(await reminded()).toEqual([{ user_id: owner.id }]);
+    } finally {
+      ok(await service.from("profiles").update({ timezone: "" }).eq("id", owner.id));
+    }
+  });
+
+  it("a team that has its idea still needs a deadline for its own project", async () => {
+    const team = must(await owner.client.from("teams").insert({ owner_id: owner.id, title: "Decided", roles: ["ML"] }).select("id").single()).id as string;
+    teams.push(team);
+    await expectNoChange(["team_entries"], async () => expectRefused(await owner.client.from("team_entries").insert({ team_id: team })));
   });
 });
 

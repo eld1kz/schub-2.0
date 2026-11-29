@@ -118,7 +118,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -173,7 +173,8 @@ Tables:
   copies title and pitch to the team's title and description, sets idea_status 'set', notifies accepted members and
   logs it in the room
 - `team_entries` — id, team_id, opportunity_id (one per pair), deadline, status (going / registered / submitted /
-  placed), created_at. A null opportunity_id is the team's own project (one per team, with its own deadline), read
+  placed), created_at. A null opportunity_id is the team's own project (one per team, with its own deadline, empty
+  only for the one an idea-open team with no event gets when posted; `team-ideas-room.sql`; no check-in reminders until it's set), read
   only by the team. Anyone reads the others; only the team's owner enters (live events that haven't ended), changes the status or
   withdraws. Entering notifies accepted members (`team-entries.sql`). 10 a day per owner (`moderation.sql`)
 - `team_applications` — one per person per team, for one role. direction 'application': the person applied and

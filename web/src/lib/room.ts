@@ -72,7 +72,7 @@ export const offerSubmitted = (rows: TaskRow[], status: EntryStatus) =>
 export type Room = {
   id: string;
   status: EntryStatus;
-  // Only an own project (no event) has one
+  // Only an own project (no event) has one, and it may not be set yet
   deadline: string | null;
   opportunity_id: string | null;
   created_at: string;
