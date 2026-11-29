@@ -168,12 +168,12 @@ Tables:
   row level security shows a hidden team only to its owner, members and admins; it can't invite or be deleted
   `idea_status` ('set', or 'open': the title is the team's name until they pick an idea) and `focus_areas` (from
   `lib/ideas.ts`). Only picking an idea changes idea_status (`team-ideas.sql`).
+  `show_photos` (owner only, off by default): the share images draw initials unless this is on and the member's
+  `share_photo` is too (`share-photos.sql`).
 - `team_ideas` (author_id, title, pitch, picked_at) and `team_idea_votes` (one per idea per person) — read and
   written by room members while the idea is open (`in_team_room`). The owner picks by setting picked_at: a trigger
   copies title and pitch to the team's title and description, sets idea_status 'set', notifies accepted members and
   logs it in the room
-  `show_photos` (owner only, off by default): the share images draw initials unless this is on and the member's
-  `share_photo` is too (`share-photos.sql`).
 - `team_entries` — id, team_id, opportunity_id (one per pair), deadline, status (going / registered / submitted /
   placed), created_at. A null opportunity_id is the team's own project (one per team, with its own deadline, empty
   only for the one an idea-open team with no event gets when posted; `team-ideas-room.sql`; no check-in reminders until it's set), read
