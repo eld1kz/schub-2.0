@@ -17,6 +17,7 @@ import { knownSkills } from "@/lib/skills";
 import { knownGoals } from "@/lib/goals";
 import { ROLES, knownRoles, rolesWithNotes } from "@/lib/roles";
 import { HOURS, knownLanguages, oneOf, WORK_MODES } from "@/lib/languages";
+import { IDEA_PITCH_MAX, IDEA_TITLE_MAX, knownFocusAreas } from "@/lib/ideas";
 import { LAST_METHOD_COOKIE, enabledMethods, type OAuthProvider } from "@/lib/auth-providers";
 import { localPath } from "@/lib/redirect";
 import { SHARED_PROJECT_PITCH_MAX, SHARED_PROJECT_RESULT_MAX, SHARED_PROJECT_TITLE_MAX } from "@/lib/shared-projects";
@@ -695,12 +696,16 @@ export async function createTeam(formData: FormData) {
   if (unique.length === 0) fail("Pick at least one open role.");
   if (unique.length > 10) fail("Pick up to 10 roles.");
 
+  // "We'll decide together": the title is the team's name, and picking an idea later writes the description
+  const ideaOpen = text("idea_status") === "open";
   const { data, error } = await supabase
     .from("teams")
     .insert({
       owner_id: userId,
       title: text("title"),
-      description: text("description"),
+      description: ideaOpen ? "" : text("description"),
+      idea_status: ideaOpen ? "open" : "set",
+      focus_areas: ideaOpen ? knownFocusAreas(formData.getAll("focus_areas")) : [],
       roles: unique,
       role_notes: notes,
       languages: knownLanguages(formData.getAll("languages")),
@@ -729,8 +734,8 @@ export async function updateTeam(teamId: string, formData: FormData): Promise<Sa
   const { supabase, userId } = await requireMember();
   const title = field(formData, "title");
   if (title.length < 3 || title.length > 120) return { error: "The name should be 3 to 120 characters.", field: "title" };
-  const { data } = await supabase.from("teams").select("owner_id, roles, team_applications(role, status)").eq("id", teamId).maybeSingle();
-  const team = data as { owner_id: string; roles: string[]; team_applications: { role: string; status: string }[] } | null;
+  const { data } = await supabase.from("teams").select("owner_id, idea_status, roles, team_applications(role, status)").eq("id", teamId).maybeSingle();
+  const team = data as { owner_id: string; idea_status: string; roles: string[]; team_applications: { role: string; status: string }[] } | null;
   if (!team || team.owner_id !== userId) return { error: "Only the team's owner can edit it." };
 
   const open = openRoles(team);
@@ -743,7 +748,7 @@ export async function updateTeam(teamId: string, formData: FormData): Promise<Sa
     .from("teams")
     .update({
       title,
-      description: field(formData, "description"),
+      ...(team.idea_status === "open" ? { focus_areas: knownFocusAreas(formData.getAll("focus_areas")) } : { description: field(formData, "description") }),
       roles,
       role_notes: picked.notes,
       languages: knownLanguages(formData.getAll("languages")),
@@ -912,6 +917,33 @@ export async function removeTeamLink(linkId: string): Promise<SaveResult> {
   const { supabase } = await requireMember();
   const { data } = await supabase.from("team_links").delete().eq("id", linkId).select("id");
   return data?.length ? roomSaved() : { error: "Couldn't remove the link. Try again." };
+}
+
+// Ideas, while the team hasn't picked one (supabase/team-ideas.sql): the database lets only the room's members through
+
+export async function proposeIdea(teamId: string, formData: FormData): Promise<SaveResult> {
+  const { supabase, userId } = await requireMember();
+  const title = field(formData, "title");
+  const pitch = field(formData, "pitch");
+  if (title.length < 3 || title.length > IDEA_TITLE_MAX) return { error: `Name the idea in 3 to ${IDEA_TITLE_MAX} characters.`, field: "title" };
+  if (pitch.length > IDEA_PITCH_MAX) return { error: `Keep it to ${IDEA_PITCH_MAX} characters.`, field: "pitch" };
+  const { error } = await supabase.from("team_ideas").insert({ team_id: teamId, author_id: userId, title, pitch });
+  return error ? { error: "Couldn't add the idea. Try again." } : roomSaved();
+}
+
+export async function voteForIdea(ideaId: string, vote: boolean): Promise<SaveResult> {
+  const { supabase, userId } = await requireMember();
+  const votes = supabase.from("team_idea_votes");
+  const { error } = vote ? await votes.insert({ idea_id: ideaId, user_id: userId }) : await votes.delete().eq("idea_id", ideaId).eq("user_id", userId);
+  // 23505: already voted, which is what was asked for
+  return error && error.code !== "23505" ? { error: "Couldn't save your vote. Try again." } : roomSaved();
+}
+
+// The owner's pick becomes the team's title and description (a trigger does that and tells the members)
+export async function pickIdea(ideaId: string): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const { data, error } = await supabase.from("team_ideas").update({ picked_at: new Date().toISOString() }).eq("id", ideaId).select("id");
+  return error || !data?.length ? { error: "Couldn't pick it. Refresh and try again." } : roomSaved();
 }
 
 export async function deleteTeam(id: string) {

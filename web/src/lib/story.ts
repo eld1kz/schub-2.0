@@ -42,12 +42,18 @@ const particle = (word: string, withBatchim: string, without: string) => {
 
 // Words on the images that aren't the team's own
 export const storyText = {
-  en: { lead: "Lead", ownProject: "OWN PROJECT", scan: "Scan to join on Schub", moreRoles: (n: number) => `+ ${n} more`, morePeople: () => "more", andMore: (names: string, n: number) => `${names} + ${n}` },
-  ko: { lead: "팀장", ownProject: "자체 프로젝트", scan: "스캔해서 Schub에서 지원하기", moreRoles: (n: number) => `+ ${n}개 더`, morePeople: (n: number) => `외 ${n}명`, andMore: (names: string, n: number) => `${names} 외 ${n}명` },
+  en: { lead: "Lead", ownProject: "OWN PROJECT", ideaOpen: "idea open, let's decide together", scan: "Scan to join on Schub", moreRoles: (n: number) => `+ ${n} more`, morePeople: () => "more", andMore: (names: string, n: number) => `${names} + ${n}` },
+  ko: { lead: "팀장", ownProject: "자체 프로젝트", ideaOpen: "아이디어는 함께 정해요", scan: "스캔해서 Schub에서 지원하기", moreRoles: (n: number) => `+ ${n}개 더`, morePeople: (n: number) => `외 ${n}명`, andMore: (names: string, n: number) => `${names} 외 ${n}명` },
 };
 
-// The big line, and the roles listed under it when there are too many to say
-export function headline(open: string[], event: string | null, lang: Lang = "en"): { line: string; list: string[] } {
+// The big line, and the roles listed under it when there are too many to say. `ideaOpen`: the team hasn't picked its
+// idea yet, which the line ends by saying.
+export function headline(open: string[], event: string | null, lang: Lang = "en", ideaOpen = false): { line: string; list: string[] } {
+  const said = roleLine(open, event, lang);
+  return ideaOpen ? { ...said, line: `${said.line} · ${storyText[lang].ideaOpen}` } : said;
+}
+
+function roleLine(open: string[], event: string | null, lang: Lang): { line: string; list: string[] } {
   if (lang === "ko") {
     if (open.length === 0) return { line: event ? `${event} 팀 구성 완료` : "팀 구성 완료", list: [] };
     if (open.length === 1) return { line: `${open[0]}${particle(open[0], "을", "를")} 찾고 있어요`, list: [] };
@@ -139,6 +145,7 @@ export function clampLines(text: string, size: number, width: number, lines: num
 // Changes whenever what the images show changes, so a new share never gets a cached old image
 export function storyVersion(team: {
   title: string;
+  idea_status: string;
   roles: string[];
   owner_id: string;
   opportunity: { id: string } | null;
@@ -146,7 +153,7 @@ export function storyVersion(team: {
 }) {
   const accepted = team.team_applications.filter((a) => a.status === "accepted").map((a) => `${a.user_id}:${a.role}`).sort();
   // The first value is the drawing's own version, for when the layout changes
-  const key = JSON.stringify([2, team.title, team.roles, team.owner_id, team.opportunity?.id ?? null, accepted]);
+  const key = JSON.stringify([2, team.title, team.roles, team.owner_id, team.opportunity?.id ?? null, accepted, ...(team.idea_status === "open" ? ["open"] : [])]);
   let hash = 5381;
   for (let i = 0; i < key.length; i++) hash = (hash * 33) ^ key.charCodeAt(i);
   return (hash >>> 0).toString(36);

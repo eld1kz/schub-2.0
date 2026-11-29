@@ -15,6 +15,14 @@ describe("checklist", () => {
     expect(checklist([], "going", true).map((t) => t.ref)).toEqual([{ template: "idea" }, { template: "plan" }, { template: "build" }, { template: "submit" }]);
   });
 
+  it("puts picking the idea first while it's open, in place of the idea-and-scope task, and drops it after", () => {
+    expect(checklist([], "going", false, true).map((t) => t.key)).toEqual(["pick_idea", "kickoff", "register"]);
+    expect(checklist([], "going", true, true).map((t) => t.key)).toEqual(["pick_idea", "plan", "build", "submit"]);
+    const picked = [row({ template_key: "pick_idea", done: true, removed: true })];
+    expect(checklist(picked, "going", false, true)[0]).toMatchObject({ key: "pick_idea", fixed: true, done: true });
+    expect(checklist(picked, "going", false).map((t) => t.key)).toEqual(["kickoff", "register", "idea"]);
+  });
+
   it("keeps what was ticked at an earlier status, hides what was removed, and puts own tasks last", () => {
     const rows = [
       row({ id: "own", source: "custom", title: "Slides", position: 1 }),

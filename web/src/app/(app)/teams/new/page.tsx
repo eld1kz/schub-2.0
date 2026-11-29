@@ -4,7 +4,8 @@ import { today } from "@/lib/opportunities";
 import { SignInPrompt } from "../../sign-in";
 import { RoleFields } from "./role-fields";
 import { LANGUAGES, WORK_MODES } from "@/lib/languages";
-import { CheckChip, Combobox, ErrorText, FieldLabel, Input, PageHeader, Textarea, SubmitButton, CheckedForm, FieldError } from "@/components/ui";
+import { IdeaFields } from "./idea-fields";
+import { CheckChip, Combobox, ErrorText, FieldLabel, PageHeader, SubmitButton, CheckedForm } from "@/components/ui";
 
 export const instant = false;
 
@@ -28,15 +29,7 @@ export default async function NewTeamPage(props: PageProps<"/teams/new">) {
       <PageHeader title="Post a team" description={<>Say what you&apos;re building and which roles you still need. People apply; you accept or decline.</>} ruled className="pb-6" />
 
       <div className="space-y-4 py-6">
-        <div data-missing="The name should be 3 to 120 characters.">
-          <FieldLabel htmlFor="title" required>What are you building?</FieldLabel>
-          <Input id="title" name="title" required minLength={3} maxLength={120} placeholder="AI study buddy for university students" />
-          <FieldError field="title" />
-        </div>
-        <div>
-          <FieldLabel htmlFor="description" optional>More about it</FieldLabel>
-          <Textarea id="description" name="description" rows={4} maxLength={2000} placeholder="One or two lines on the idea and where it's at." />
-        </div>
+        <IdeaFields />
         <RoleFields />
         <fieldset>
           <FieldLabel as="legend" optional="optional, one or more">Team language</FieldLabel>

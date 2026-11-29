@@ -1,5 +1,6 @@
 import type { createClient } from "@/lib/supabase/server";
 import { hasEnded, lastDay, nextDate } from "@/lib/opportunities";
+import type { IdeaStatus } from "@/lib/ideas";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -35,6 +36,9 @@ export function withCurrentEvent<T extends { team_entries: Entry[] }>(team: T, d
 export type TeamSummary = {
   id: string;
   title: string;
+  // "open": no idea yet, so the title is the team's name (lib/ideas.ts)
+  idea_status: IdeaStatus;
+  focus_areas: string[];
   roles: string[];
   // Working languages and work mode (lib/languages.ts); empty when not given
   languages: string[];
@@ -51,7 +55,7 @@ export type TeamSummary = {
 
 const member = "id, name, avatar_url, university, open_to_collaborate";
 export const teamSummaryColumns =
-  `id, title, roles, languages, work_mode, owner_id, owner:profiles(${member}), team_entries(${entryColumns}), team_applications(role, status, direction, user_id, person:profiles(${member}))`;
+  `id, title, idea_status, focus_areas, roles, languages, work_mode, owner_id, owner:profiles(${member}), team_entries(${entryColumns}), team_applications(role, status, direction, user_id, person:profiles(${member}))`;
 
 // Rows from a teamSummaryColumns query, each with its current event
 export const teamSummaries = (data: unknown, day: string) => ((data ?? []) as Omit<TeamSummary, "opportunity">[]).map((t) => withCurrentEvent(t, day));

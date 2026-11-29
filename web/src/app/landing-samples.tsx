@@ -24,6 +24,8 @@ function soon() {
 const sampleTeam = (): TeamSummary => ({
   id: "00000000-0000-4000-f000-000000000010",
   title: "AI study buddy for university students",
+  idea_status: "set",
+  focus_areas: [],
   roles: ["Backend", "iOS developer", "Designer"],
   languages: [],
   work_mode: "",

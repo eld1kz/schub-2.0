@@ -12,6 +12,7 @@ import { TeamTabs } from "../team-tabs";
 import { CheckinFeed, type Checkin } from "./checkin-feed";
 import { CheckinForm } from "./checkin-form";
 import { Checklist } from "./checklist";
+import { Ideas, type Idea } from "./ideas";
 import { Kickoff, type KickoffCard } from "./kickoff";
 import { Links, type TeamLink } from "./links";
 import { RoomLive } from "./live";
@@ -30,7 +31,7 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
   const { supabase, userId, isGuest } = await requireUser();
   if (isGuest) notFound();
   const [team, mine] = await Promise.all([
-    supabase.from("teams").select("id, title, owner_id").eq("id", id).maybeSingle(),
+    supabase.from("teams").select("id, title, owner_id, idea_status").eq("id", id).maybeSingle(),
     // Row level security returns only rooms you're in
     supabase.from("entry_members").select(`entry:team_entries!inner(${roomColumns}, team_id)`).eq("user_id", userId).is("left_at", null).eq("entry.team_id", id),
   ]);
@@ -97,6 +98,12 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
   // Links are the team's: someone who has left it since this room froze doesn't get them (in_team_room)
   const onTeam = isOwner || Boolean((await supabase.rpc("in_team_room", { team: id })).data);
 
+  const ideaOpen = team.data.idea_status === "open";
+  // Like links, ideas are the team's: only for who's still on it
+  const ideas = ideaOpen && onTeam
+    ? await supabase.from("team_ideas").select("id, title, pitch, author_id, author:profiles!author_id(name), team_idea_votes(user_id)").eq("team_id", id).order("created_at")
+    : null;
+
   return (
     <ToastProvider>
       <RoomLive entryId={room.id} />
@@ -133,6 +140,8 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
 
         <Kickoff entryId={room.id} card={kickoff.data as KickoffCard | null} people={people} />
 
+        {ideas && <Ideas teamId={id} ideas={(ideas.data ?? []) as unknown as Idea[]} userId={userId} isOwner={isOwner} />}
+
         <Section id="checklist" title="Checklist">
           {offerSubmitted(rows, room.status) && (
             <div role="status" className="mb-4 flex flex-col gap-3 rounded-md bg-accent-soft p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -142,7 +151,7 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
               {isOwner && <ActionButton size="sm" action={setEntryStatus.bind(null, room.id, "submitted")}>Set to Submitted</ActionButton>}
             </div>
           )}
-          <Checklist key={room.id} entryId={room.id} tasks={checklist(rows, room.status, room.opportunity_id === null)} people={people} />
+          <Checklist key={room.id} entryId={room.id} tasks={checklist(rows, room.status, room.opportunity_id === null, ideaOpen)} people={people} />
         </Section>
 
         {onTeam && <Links teamId={id} links={(links.data ?? []) as TeamLink[]} />}

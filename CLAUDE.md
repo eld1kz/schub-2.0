@@ -86,6 +86,7 @@ web/src/
     invites.ts              "People who fill this role": who to suggest inviting for a team's open role
     shared-projects.ts      a team's shared project: columns, "Built with", when it can be recorded
     portfolio.ts            project/experience types, period formatting, safe link/image helpers
+    ideas.ts                teams without an idea yet: the focus areas and idea limits
     room.ts                 the team room: checklist templates (translatable), due and frozen rules, which room opens
     teams.ts                team rows, open roles, entries: a team's current event (its soonest upcoming entry,
                             else the one that ended last) and recruitingRoles (none once that event is over)
@@ -117,7 +118,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -165,6 +166,12 @@ Tables:
   applications and invites with a notification. `opportunity_id` is old and unused by the app: events are in `team_entries`; drop it
   once the version using `team_entries` is deployed (`team-entries.sql` header). hidden_at: set only by an admin;
   row level security shows a hidden team only to its owner, members and admins; it can't invite or be deleted
+  `idea_status` ('set', or 'open': the title is the team's name until they pick an idea) and `focus_areas` (from
+  `lib/ideas.ts`). Only picking an idea changes idea_status (`team-ideas.sql`).
+- `team_ideas` (author_id, title, pitch, picked_at) and `team_idea_votes` (one per idea per person) — read and
+  written by room members while the idea is open (`in_team_room`). The owner picks by setting picked_at: a trigger
+  copies title and pitch to the team's title and description, sets idea_status 'set', notifies accepted members and
+  logs it in the room
 - `team_entries` — id, team_id, opportunity_id (one per pair), deadline, status (going / registered / submitted /
   placed), created_at. A null opportunity_id is the team's own project (one per team, with its own deadline), read
   only by the team. Anyone reads the others; only the team's owner enters (live events that haven't ended), changes the status or
