@@ -889,6 +889,18 @@ export async function saveCheckin(entryId: string, formData: FormData): Promise<
   return data?.length ? roomSaved() : failed;
 }
 
+// "Would you build with them again?" about a teammate, once the entry is frozen (supabase/build-again.sql). Only you
+// ever read your answer.
+export async function saveBuildAgain(entryId: string, personId: string, answer: boolean): Promise<SaveResult> {
+  const { supabase, userId } = await requireMember();
+  const failed = { error: "Couldn't save your answer. Try again." };
+  const { error } = await supabase.from("build_again").insert({ entry_id: entryId, ratee_id: personId, answer: answer === true });
+  if (!error) return roomSaved();
+  if (error.code !== "23505") return failed;
+  const { data } = await supabase.from("build_again").update({ answer: answer === true }).eq("entry_id", entryId).eq("rater_id", userId).eq("ratee_id", personId).select("ratee_id");
+  return data?.length ? roomSaved() : failed;
+}
+
 export async function saveKickoff(entryId: string, formData: FormData): Promise<SaveResult> {
   const { supabase } = await requireMember();
   const chat = field(formData, "chat_url");
