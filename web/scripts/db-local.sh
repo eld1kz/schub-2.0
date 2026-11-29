@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 # Same order as CLAUDE.md. New migrations go at the end.
 MIGRATIONS=(
   schema opportunities contact teams profile portfolio connections-list auth notifications
-  goals experience-details people-requests opportunity-details awards length-limits public-read people-discover notification-limits participant-notes display-name own-images team-contact google-photos account-photos delete-account open-to-team languages team-invites shared-projects team-entries opportunity-engine team-edit admin daily-caps
+  goals experience-details people-requests opportunity-details awards length-limits public-read people-discover notification-limits participant-notes display-name own-images team-contact google-photos account-photos delete-account open-to-team languages team-invites shared-projects team-entries opportunity-engine team-edit admin daily-caps moderation leaving rejoin-block team-room team-ideas team-ideas-room
 )
 
 npx supabase start
@@ -23,6 +23,9 @@ for m in "${MIGRATIONS[@]}"; do
   echo "Applying $m.sql"
   run_sql "supabase/$m.sql"
 done
+# The reminder jobs (team-room.sql) don't run by themselves here: tests call them, and a reminder arriving in the
+# middle of a test would change what it sees
+docker exec "$DB_CONTAINER" psql -q -U postgres -d postgres -c "select cron.alter_job(jobid, active := false) from cron.job" >/dev/null
 # The seed's dates are relative to today; SEED_TODAY (YYYY-MM-DD) pins today, as the screenshot tests do
 echo "Seeding"
 docker exec -i -e PGOPTIONS="-c schub.seed_today=${SEED_TODAY:-}" "$DB_CONTAINER" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres < supabase/seed.local.sql
@@ -35,6 +38,8 @@ eval "$(npx supabase status -o env 2>/dev/null | grep -E '^(API_URL|PUBLISHABLE_
   echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
   echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}"
   echo "AUTH_PROVIDERS=google,github,email"
+  # Lets the app count visits (seed.local.sql has the same value; moderation.sql)
+  echo "VISIT_SECRET=local-visit-secret"
   # "Fill from link" may read the e2e tests' sample pages (tests/e2e/fixtures), in development only
   echo "LINK_PREVIEW_FIXTURES=http://localhost:3102"
   # Tests report no errors to Sentry, even when .env.local has a DSN

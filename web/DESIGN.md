@@ -142,6 +142,7 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | `Section` | A titled section with the title in the label column (profile, team page, settings). `count`, `add` (+ Add under the title), `owner` + `edit` (the pencil), `quiet` for an empty one on your own page |
 | `SectionTitle` | A full-width title over a ruled list, on pages without a label column |
 | `Row` | One item of a ruled list: a team, a person, an application. `media` (avatar column), `actions` (right side), `stack` (actions under the content on phones), `center`, `flush` (no space above the first), `spacious`, `href` (the whole row links there, no rules, an accent highlight with a bar that follows the pointer or the keyboard, and an Enter hint from sm up. Mark the title link `data-row-main`; `linkedRowClass` and `RowMark` for rows drawn by hand) |
+| `CheckRow` | A checklist line: checkbox and label, struck through once ticked, with an assignee or a button beside it |
 | `Timeline`, `TimelineEntry` | Experience: a line with a dot per entry, `current` fills the dot |
 | `EmptyState` | Nothing to show: a Lucide `icon`, one sentence and one `action`, between two rules. Never just gray text |
 | `SubmitButton` | The submit button of a server action's form: a spinner while it's sent, at the same width. Never a bare `<button>` there |

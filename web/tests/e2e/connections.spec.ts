@@ -17,7 +17,10 @@ test("connect, and the other person accepts", async ({ browser }) => {
   await expect(senderPage.getByText("pending", { exact: true })).toBeVisible();
 
   await receiverPage.goto("/people/requests");
-  await receiverPage.getByRole("article").filter({ hasText: "Taeho Stubbs" }).getByRole("button", { name: "Accept" }).click();
+  const request = receiverPage.getByRole("article").filter({ hasText: "Taeho Stubbs" });
+  await request.getByRole("button", { name: "Accept" }).click();
+  // The button shows its check at once: leaving before the save lands would cancel it. The request goes once it has.
+  await expect(request).toHaveCount(0);
   await receiverPage.goto("/people/connections");
   await expect(receiverPage.getByRole("article").getByRole("link", { name: "Taeho Stubbs" })).toBeVisible();
 

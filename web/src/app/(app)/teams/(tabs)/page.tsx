@@ -7,6 +7,7 @@ import { awardedIds } from "@/lib/awards";
 import { TeamList } from "../../team-list";
 import { TeamFilters } from "./team-filters";
 import { knownLanguages, oneOf, suitedModes } from "@/lib/languages";
+import { knownFocusAreas } from "@/lib/ideas";
 
 export const instant = false;
 
@@ -17,6 +18,9 @@ export default async function TeamsPage(props: PageProps<"/teams">) {
   const lang = knownLanguages([params.lang])[0] ?? "";
   // Teams that said Either count for both
   const mode = oneOf(["In person", "Remote"], params.mode);
+  const idea = params.idea === "open" ? "open" : "";
+  // Focus areas are what a team without an idea says about itself, so filtering by one finds only those
+  const focus = knownFocusAreas([params.focus])[0] ?? "";
   const { supabase, userId, isGuest } = await requireUser();
   const day = today();
   const [{ data }, awarded, mine, looking, connections] = await Promise.all([
@@ -47,18 +51,20 @@ export default async function TeamsPage(props: PageProps<"/teams">) {
       if (role && !open.some((r) => r.toLowerCase() === role.toLowerCase())) return false;
       if (lang && !t.languages.includes(lang)) return false;
       if (mode && !suitedModes(mode).includes(t.work_mode)) return false;
+      if (idea && t.idea_status !== "open") return false;
+      if (focus && (t.idea_status !== "open" || !t.focus_areas.includes(focus))) return false;
       if (status === "open") return open.length > 0;
       if (status === "full") return open.length === 0;
       return true;
     })
     .sort((a, b) => rank(a) - rank(b));
-  const filtered = role !== "" || status !== "" || lang !== "" || mode !== "";
+  const filtered = role !== "" || status !== "" || lang !== "" || mode !== "" || idea !== "" || focus !== "";
   const selectedRole = roles.find((r) => r.toLowerCase() === role.toLowerCase()) ?? role;
   // A role from the URL that no team lists any more still shows as selected
   const options = role && !roles.includes(selectedRole) ? [...roles, role] : roles;
   const withOpenRoles = all.filter((t) => recruiting(t).length > 0).length;
   const empty = filtered
-    ? `No teams match these filters.${lang || mode ? " Only teams that set a language or work mode show up for those." : ""}`
+    ? `No teams match these filters.${lang || mode ? " Only teams that set a language or work mode show up for those." : ""}${focus ? " Only teams still choosing an idea have focus areas." : ""}`
     : "No teams to join yet. Post yours and list the roles you need.";
   const emptyAction = filtered ? (
     <ButtonLink href="/teams" variant="secondary" size="sm">Clear filters</ButtonLink>
@@ -71,7 +77,7 @@ export default async function TeamsPage(props: PageProps<"/teams">) {
       <p className="hidden pb-4 text-base text-ink2 sm:block">
         {withOpenRoles} {withOpenRoles === 1 ? "team has" : "teams have"} open roles. Teams for opportunities where you&apos;re looking for a team come first, then teams your connections are on, then the rest, newest first.
       </p>
-      <TeamFilters roles={options} filters={{ role: selectedRole, status, lang, mode }} />
+      <TeamFilters roles={options} filters={{ role: selectedRole, status, lang, mode, idea, focus }} />
       <TeamList teams={teams} userId={userId} awarded={awarded} applied={applied} connections={connections} empty={empty} emptyAction={emptyAction} />
     </div>
   );

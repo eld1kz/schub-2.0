@@ -70,6 +70,8 @@ web/src/
                             "Enter your 6-digit code" screen. Every page calls
                             requireAdmin() and renders inside AdminShell; reason-action.tsx is a logged action
                             with its reason field
+      teams/[id]/room/      the team room, a tab on the team page for members only (anyone else gets not-found):
+                            countdown, kickoff card, checklist, pinned links, check-ins; live.tsx refreshes it
       report-link.tsx       the quiet "Report" link at the foot of profiles, teams and events
       feed/                 posts and ideas; on hold, not linked from the nav
       connect-button.tsx, team-list.tsx, global-search.tsx, notifications.tsx
@@ -84,6 +86,8 @@ web/src/
     invites.ts              "People who fill this role": who to suggest inviting for a team's open role
     shared-projects.ts      a team's shared project: columns, "Built with", when it can be recorded
     portfolio.ts            project/experience types, period formatting, safe link/image helpers
+    ideas.ts                teams without an idea yet: the focus areas and idea limits
+    room.ts                 the team room: checklist templates (translatable), due and frozen rules, which room opens
     teams.ts                team rows, open roles, entries: a team's current event (its soonest upcoming entry,
                             else the one that ended last) and recruitingRoles (none once that event is over)
     opportunities.ts, goals.ts
@@ -99,6 +103,7 @@ web/src/
     story.ts, story-image.tsx  the team share images: wording (English, or Korean for mostly-Hangul teams) and
                             sizing (story.ts), drawing with next/og
     supabase/server.ts      createClient, requireUser, requireMember
+    supabase/client.ts      the browser client, only for listening to realtime changes
     admin.ts                adminAccess() (admin / code / setup / none) and requireAdmin() for /admin and its actions
     reports.ts              report reasons per kind (the same lists as the check in admin.sql)
 web/DESIGN.md               tokens, components, when to use which, how to add one
@@ -113,7 +118,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -121,8 +126,9 @@ Tables:
 - `profiles` — name, headline, university, graduation_year, bio, skills[], interests[],
   looking_for[], goals[], open_to_collaborate (the "Open to a team" switch: a green ring on avatars),
   wanted_roles[] (from `lib/roles.ts`), languages[], hours_per_week, work_mode, city (`lib/languages.ts`),
-  avatar_url, github, linkedin, website, telegram, email, hidden_at (set only by an admin; hidden profiles drop
-  out of every list and their page is not found for others)
+  avatar_url, github, linkedin, website, telegram, email, hidden_at (set only by an admin; row level security
+  shows a hidden profile, and everything of theirs, only to them and admins; their accepted memberships stay
+  readable, so the slot shows as taken with nobody in it; `moderation.sql`)
 - `experiences` — role, company, type, location, remote, start/end (1st of the month), description, skills[]
 - `projects` — the profile's portfolio
 - `connections` — sender_id, receiver_id, status (pending / accepted / declined)
@@ -138,29 +144,59 @@ Tables:
 - `link_fetches` — one row per "Fill from link" page read, 20 an hour per member; no one reads it
 - `opportunity_participants` — people looking for a team for an opportunity
 - `reports` — target_type (person / team / event), target_id, reporter_id, reason (lists in `lib/reports.ts`), note,
-  status (open / dismissed / actioned). One per person per target; not yourself or your own team. 3 open reports
-  hide a live event. Reporters read their own; only the admin functions change them (`admin.sql`)
+  status (open / dismissed / actioned). One per person per target; not yourself or your own team; 20 a day. 3 open
+  reports from accounts older than 7 days hide a live event, never a featured one. Reporters read their own; only
+  the admin functions change them, and `admin_restore` dismisses the open ones (`admin.sql`, `moderation.sql`).
+  They outlive a deleted account: reporter_id goes null, and a deleted person's id is replaced (`leaving.sql`)
 - `admins` — who is an admin; added and removed only in the SQL Editor (`fix_admin.sql`), never from the app
 - `admin_actions` — the audit log: admin_id, action, target_type, target_id, reason, details (before / after),
-  created_at. Append-only for everyone, the service role included; written only by the `admin_*` functions
-- `suspensions` — user_id, reason. A suspended member reads but can't write: a restrictive policy on every
-  table and on Storage. A new table needs the same three policies (the loop in `admin.sql`)
+  created_at. Append-only for everyone, the service role included; written only by the `admin_*` functions, and
+  changed only to replace a deleted account's id (`leaving.sql`)
+- `suspensions` — user_id, reason. A suspended member reads but can't write (except deleting their own files, or
+  their account): a restrictive policy on every table and on Storage uploads. A new table needs the same three policies (the loop in `admin.sql`)
+- `blocked_identities` — a keyed hash of the Google, GitHub or Kakao account id of an account deleted while
+  suspended, and expires_at (1 year); nothing else. A new account with that sign-in starts suspended, and
+  `admin_unsuspend` forgets it (`rejoin-block.sql`). No one reads it through the API
 - `visits` — per day, how often a team link was opened from a story image (`?ref=story`) or a shared link
-  (`?ref=link`); counts only, written by `count_visit()`, read only in `admin_overview()`
+  (`?ref=link`); counts only, written by `count_visit()`, which needs the secret in `app_secrets` (the app sends
+  `VISIT_SECRET`, server only; unset counts nothing), read only in `admin_overview()`
 - `teams` — owner, title, description, roles[] (new teams pick from `lib/roles.ts`; old
   ones keep typed-in roles), role_notes (jsonb, role → short note), languages[], work_mode. The owner edits all of
   those and title and description (`team-edit.sql`); filled roles stay, and removing a role declines its pending
   applications and invites with a notification. `opportunity_id` is old and unused by the app: events are in `team_entries`; drop it
   once the version using `team_entries` is deployed (`team-entries.sql` header). hidden_at: set only by an admin;
-  a hidden team drops out of lists, and only its owner, members and admins can open it
-- `team_entries` — team_id, opportunity_id (one per pair), status (going / registered / submitted / placed),
-  created_at. Anyone reads; only the team's owner enters (live events that haven't ended), changes the status or
-  withdraws. Entering notifies accepted members (`team-entries.sql`)
+  row level security shows a hidden team only to its owner, members and admins; it can't invite or be deleted
+  `idea_status` ('set', or 'open': the title is the team's name until they pick an idea) and `focus_areas` (from
+  `lib/ideas.ts`). Only picking an idea changes idea_status (`team-ideas.sql`).
+- `team_ideas` (author_id, title, pitch, picked_at) and `team_idea_votes` (one per idea per person) — read and
+  written by room members while the idea is open (`in_team_room`). The owner picks by setting picked_at: a trigger
+  copies title and pitch to the team's title and description, sets idea_status 'set', notifies accepted members and
+  logs it in the room
+- `team_entries` — id, team_id, opportunity_id (one per pair), deadline, status (going / registered / submitted /
+  placed), created_at. A null opportunity_id is the team's own project (one per team, with its own deadline, empty
+  only for the one an idea-open team with no event gets when posted; `team-ideas-room.sql`; no check-in reminders until it's set), read
+  only by the team. Anyone reads the others; only the team's owner enters (live events that haven't ended), changes the status or
+  withdraws. Entering notifies accepted members (`team-entries.sql`). 10 a day per owner (`moderation.sql`)
 - `team_applications` — one per person per team, for one role. direction 'application': the person applied and
   the owner accepts or declines; direction 'invite': the owner invited someone open to a team or a connection
   (10 a day), the invited person accepts or declines, and the owner can withdraw it while pending
   (`team-invites.sql`). Either way an accepted row is a member. Anything counting applicants must filter
   direction = 'application'
+- The team room (`team-room.sql`), one per entry, for its members only. `is_entry_member(entry, person)` guards
+  every room policy and answers the API only about yourself or people in a room you're in.
+  - `entry_members` — entry_id, user_id, role, joined_at, left_at. Triggers keep it equal to the owner and accepted
+    members while the entry is going or registered; frozen once submitted, placed or over (a frozen member who leaves
+    the team keeps that room, but not the team's links)
+  - `room_tasks` — title, done, assignee, position, source, template_key, removed. Never deleted. Templates live in
+    `lib/room.ts` and get a row once someone ticks, assigns or removes one
+  - `team_links` — per team; http(s) only. `room_kickoffs` — decider_id, chat_url, next_meeting_at
+  - `checkins` — one per person per entry per day (their own date, `my_today()`): done, next, stuck
+  - `room_activity` — append-only, written only by triggers; ids and titles, never names
+  - Realtime: room_tasks, checkins, room_activity. Supabase sends DELETE events (cascades only) to any subscriber,
+    with the random primary key alone, so these tables need uuid keys and no app-level deletes
+  - `profiles.timezone` — saved from the browser (`set_my_timezone`); deliberately not selectable by anyone
+  - pg_cron, every 15 minutes: `send_deadline_reminders`, `send_checkin_reminders` (from 20:00 local). Local
+    databases keep the jobs switched off (`scripts/db-local.sh`)
 - `awards` — placement, prize_name, event_name (always set; the opportunity's title when linked),
   optional opportunity_id / project_id (own project) / team_id (a team you were on, set by the server
   when it entered the same opportunity), awarded_on (1st of the month), proof_url, description
@@ -207,7 +243,8 @@ Privacy details that are easy to break:
   After the first sign-in with any method, `/onboarding` collects the basics.
 - Members delete their own account from /settings: `deleteAccount` removes their files from Storage, then
   calls `delete_my_account()` (`delete-account.sql`), which hands owned teams to the member accepted earliest
-  and deletes the auth user; the rest cascades. The last admin can't. A new table that references a user must
+  and deletes the auth user; the rest cascades. The last admin can't. Hidden and suspended people can. Reports and the admin
+  log stay, with the account's id replaced by a random one (`leaving.sql`). A new table that references a user must
   cascade or be handled there (`tests/db/delete-account.test.ts` checks every foreign key).
 - Never trust client-sent user IDs; read the user from the server session
   (`requireUser` / `requireMember`).

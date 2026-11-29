@@ -20,6 +20,18 @@ describe("headline", () => {
     expect(headline(["Backend", "Designer", "ML"], "Imagine Cup")).toEqual({ line: "We need 3 more people", list: ["Backend", "Designer", "ML"] });
   });
 
+  it("ends by saying the idea is open, in the image's language", () => {
+    expect(headline(["Designer"], null, "en", true).line).toBe("We need a Designer · idea open, let's decide together");
+    expect(headline(["디자이너"], null, "ko", true).line).toBe("디자이너를 찾고 있어요 · 아이디어는 함께 정해요");
+    expect(headline(["Backend", "Designer", "ML"], null, "en", true)).toEqual({ line: "We need 3 more people · idea open, let's decide together", list: ["Backend", "Designer", "ML"] });
+  });
+
+  it("still fits the link preview's two lines with the idea open, a long typed-in role included", () => {
+    for (const open of [["Backend", "Designer", "ML"], ["Embedded systems engineer for robotics"]]) {
+      expect(wrap(headline(open, null, "en", true).line, 48, 1072).length).toBeLessThanOrEqual(2);
+    }
+  });
+
   it("says the team is set when every role is filled", () => {
     expect(headline([], "Imagine Cup").line).toBe("Team set for Imagine Cup");
     expect(headline([], null).line).toBe("Team set");
@@ -98,6 +110,7 @@ describe("sizing text", () => {
 describe("storyVersion", () => {
   const team = {
     title: "Study buddy",
+    idea_status: "set",
     roles: ["iOS", "Design"],
     owner_id: "a",
     opportunity: { id: "o" },
@@ -108,6 +121,7 @@ describe("storyVersion", () => {
     const v = storyVersion(team);
     expect(storyVersion({ ...team })).toBe(v);
     expect(storyVersion({ ...team, title: "Study buddy 2" })).not.toBe(v);
+    expect(storyVersion({ ...team, idea_status: "open" })).not.toBe(v);
     expect(storyVersion({ ...team, roles: ["iOS"] })).not.toBe(v);
     expect(storyVersion({ ...team, opportunity: null })).not.toBe(v);
     expect(storyVersion({ ...team, team_applications: [] })).not.toBe(v);

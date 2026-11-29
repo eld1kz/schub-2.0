@@ -7,10 +7,11 @@ import { today } from "@/lib/opportunities";
 import { inviteSuggestions, type Candidate } from "@/lib/invites";
 import { sharedProjectColumns, type SharedProject } from "@/lib/shared-projects";
 import { awardColumns, byRank, formedOnSchub, type Award } from "@/lib/awards";
-import { storyLang, storyVersion } from "@/lib/story";
+import { storyLang, storyText, storyVersion } from "@/lib/story";
 import { adminAccess } from "@/lib/admin";
 import { ReportLink } from "../../report-link";
 import { TeamView, type Application, type Team } from "./team-view";
+import { TeamTabs } from "./team-tabs";
 
 export const instant = false;
 
@@ -20,16 +21,18 @@ type PublicTeam = Omit<Parameters<typeof storyVersion>[0], "opportunity"> & { te
 // like a signed-out visitor sees it, so the preview is the same whoever pasted the link.
 export async function generateMetadata(props: PageProps<"/teams/[id]">): Promise<Metadata> {
   const { id } = await props.params;
-  const { data } = await publicClient().from("teams").select(`title, roles, owner_id, team_entries(${entryColumns}), team_applications(user_id, role, status)`).eq("id", id).is("hidden_at", null).maybeSingle();
+  const { data } = await publicClient().from("teams").select(`title, idea_status, roles, owner_id, team_entries(${entryColumns}), team_applications(user_id, role, status)`).eq("id", id).is("hidden_at", null).maybeSingle();
   if (!data) return {};
   const team = withCurrentEvent(data as unknown as PublicTeam, today());
   const open = openRoles(team);
   // Same language as the image: Korean when the title and roles are mostly Hangul
-  const description = (
-    storyLang([team.title, ...team.roles]) === "ko"
+  const lang = storyLang([team.title, ...team.roles]);
+  const description = [
+    ...(lang === "ko"
       ? [open.length > 0 ? `모집 중: ${open.join(", ")}` : "팀 구성 완료", team.opportunity?.title ?? "자체 프로젝트"]
-      : [open.length > 0 ? `Needs: ${open.join(", ")}` : "All roles filled", team.opportunity ? `For ${team.opportunity.title}` : "Own project"]
-  ).join(" · ");
+      : [open.length > 0 ? `Needs: ${open.join(", ")}` : "All roles filled", team.opportunity ? `For ${team.opportunity.title}` : "Own project"]),
+    ...(team.idea_status === "open" ? [storyText[lang].ideaOpen] : []),
+  ].join(" · ");
   const image = { url: `/teams/${id}/og.png?v=${storyVersion(team)}`, width: 1200, height: 630, alt: `${team.title}: ${description}` };
   return {
     title: `${team.title} · Schub`,
@@ -42,8 +45,8 @@ export async function generateMetadata(props: PageProps<"/teams/[id]">): Promise
 export default async function TeamPage(props: PageProps<"/teams/[id]">) {
   const { id } = await props.params;
   const { supabase, userId, isGuest } = await requireUser();
-  const [team, applicationRows, connections, project, awards, myReport] = await Promise.all([
-    supabase.from("teams").select(`id, title, description, roles, role_notes, languages, work_mode, owner_id, hidden_at, owner:profiles(name, avatar_url, headline, open_to_collaborate, languages), team_entries(${entryColumns})`).eq("id", id).maybeSingle(),
+  const [team, applicationRows, connections, project, awards, myReport, myRooms] = await Promise.all([
+    supabase.from("teams").select(`id, title, description, idea_status, focus_areas, roles, role_notes, languages, work_mode, owner_id, hidden_at, owner:profiles(name, avatar_url, headline, open_to_collaborate, languages), team_entries(${entryColumns})`).eq("id", id).maybeSingle(),
     // Row level security returns accepted members, your own application, and everything if you own the team
     supabase.from("team_applications").select("id, user_id, role, note, status, direction, person:profiles(name, headline, university, skills, avatar_url, open_to_collaborate)").eq("team_id", id).order("created_at"),
     myConnections(supabase, userId, isGuest),
@@ -52,6 +55,8 @@ export default async function TeamPage(props: PageProps<"/teams/[id]">) {
     supabase.from("awards").select(awardColumns).eq("team_id", id),
     // Whether you already reported this team
     isGuest ? { data: null } : supabase.from("reports").select("reason").eq("target_type", "team").eq("target_id", id).eq("reporter_id", userId).maybeSingle(),
+    // Whether you're in one of the team's rooms (supabase/team-room.sql)
+    isGuest ? { count: 0 } : supabase.from("entry_members").select("entry_id, entry:team_entries!inner(team_id)", { count: "exact", head: true }).eq("user_id", userId).is("left_at", null).eq("entry.team_id", id),
   ]);
   if (!team.data) notFound();
   const t = withCurrentEvent(team.data as unknown as Omit<Team, "opportunity">, today());
@@ -79,6 +84,8 @@ export default async function TeamPage(props: PageProps<"/teams/[id]">) {
   );
   return (
     <TeamView
+      // The Room tab: for who is in a room, and the owner, who can start one
+      tabs={!isGuest && (t.owner_id === userId || (myRooms.count ?? 0) > 0) && <TeamTabs teamId={id} current="team" />}
       team={t}
       applications={applications}
       userId={userId}
@@ -91,6 +98,7 @@ export default async function TeamPage(props: PageProps<"/teams/[id]">) {
       award={award}
       results={((awards.data ?? []) as unknown as Award[]).sort(byRank)}
       canRecord={canRecord}
+      hidden={Boolean(team.data.hidden_at)}
       report={!isGuest && t.owner_id !== userId && <ReportLink kind="team" targetId={id} myReport={myReport.data?.reason ?? null} />}
     />
   );
@@ -105,7 +113,7 @@ async function inviteCandidates(supabase: Awaited<ReturnType<typeof requireUser>
   const columns = "id, name, headline, avatar_url, skills, languages, wanted_roles, open_to_collaborate";
   const [open, connected] = await Promise.all([
     supabase.from("profiles").select(columns).eq("open_to_collaborate", true).neq("name", "").is("hidden_at", null).order("updated_at", { ascending: false }).limit(candidatePool),
-    connections.size > 0 ? supabase.from("profiles").select(columns).in("id", [...connections]) : { data: [] },
+    connections.size > 0 ? supabase.from("profiles").select(columns).in("id", [...connections]).is("hidden_at", null) : { data: [] },
   ]);
   const people = new Map([...(open.data ?? []), ...(connected.data ?? [])].map((p) => [p.id, p as Candidate]));
   const excluded = new Set([team.owner_id, ...applications.map((a) => a.user_id)]);

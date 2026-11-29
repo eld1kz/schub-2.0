@@ -1,12 +1,6 @@
 // supabase/delete-account.sql: delete_my_account() deletes the caller and only the caller
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ADMIN, guest, id, opportunityId, service, signedOut, signInAs, type Client } from "./helpers";
-
-// Straight SQL against the local database container, for what the API can't show (the foreign keys)
-const container = `supabase_db_${readFileSync("supabase/config.toml", "utf8").match(/^project_id = "(.*)"/m)?.[1]}`;
-const sql = (query: string) => execFileSync("docker", ["exec", "-i", container, "psql", "-tA", "-U", "postgres", "-d", "postgres", "-c", query], { encoding: "utf8" }).trim();
+import { ADMIN, guest, id, opportunityId, service, signedOut, signInAs, sql, type Client } from "./helpers";
 
 // Every column, anywhere outside auth, that points at a user
 const userColumns = () =>
@@ -84,6 +78,17 @@ describe("delete_my_account", () => {
     othersAward = must(await service.from("awards").insert({ user_id: second.id, placement: "Finalist", event_name: "Sam's Final", awarded_on: "2025-06-01" }).select("id").single()).id;
     ok(await service.from("award_teammates").insert({ award_id: othersAward, user_id: owner.id, status: "confirmed" }));
     ok(await service.from("notifications").insert({ user_id: first.id, actor_id: owner.id, type: "connection_request", message: "x", link: "/people" }));
+    // The team room (supabase/team-room.sql): a member, an assignee, a check-in, a decider and the log
+    const entry = must(await service.from("team_entries").insert({ team_id: team, deadline: "2090-01-01" }).select("id").single()).id;
+    ok(await owner.client.from("room_tasks").insert({ entry_id: entry, title: "Mine", assignee: owner.id, done: true }));
+    ok(await owner.client.from("checkins").insert({ entry_id: entry, user_id: owner.id, done: "x" }));
+    ok(await owner.client.from("room_kickoffs").insert({ entry_id: entry, decider_id: owner.id }));
+    ok(await first.client.from("room_tasks").update({ done: false }).eq("entry_id", entry));
+    ok(await first.client.from("room_tasks").update({ assignee: first.id }).eq("entry_id", entry));
+    ok(await first.client.from("room_tasks").update({ assignee: owner.id }).eq("entry_id", entry));
+    // An idea and a vote (supabase/team-ideas.sql)
+    const idea = must(await service.from("team_ideas").insert({ team_id: team, author_id: owner.id, title: "Leaver's idea" }).select("id").single()).id;
+    ok(await service.from("team_idea_votes").insert({ idea_id: idea, user_id: owner.id }));
 
     // Everything above really points at the owner before the deletion
     const before = userColumns().map((col) => Number(sql(`select count(*) from ${col.split(".")[0]} where ${col.split(".")[1]} = '${owner.id}'`)));

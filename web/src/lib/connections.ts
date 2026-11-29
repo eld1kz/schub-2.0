@@ -2,16 +2,25 @@ import type { createClient } from "@/lib/supabase/server";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
+// The other person of a connection, as embedded in a query: null when row level security keeps them from you
+// (hidden by an admin, supabase/moderation.sql), and still readable but hidden when you're an admin
+type Shown = { hidden_at: string | null } | null;
+export const isShown = (person: Shown) => person !== null && !person.hidden_at;
+
 // Your accepted connections' ids. Pages load this once and match rows against it in memory.
 // Signed-out visitors have none, so they never see a connection signal.
 export async function myConnections(supabase: Client, userId: string, isGuest: boolean) {
   if (isGuest) return new Set<string>();
   const { data } = await supabase
     .from("connections")
-    .select("sender_id, receiver_id")
+    .select("sender_id, receiver_id, sender:profiles!sender_id(hidden_at), receiver:profiles!receiver_id(hidden_at)")
     .eq("status", "accepted")
     .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
-  return new Set((data ?? []).map((c) => (c.sender_id === userId ? c.receiver_id : c.sender_id)));
+  const rows = (data ?? []) as unknown as { sender_id: string; receiver_id: string; sender: Shown; receiver: Shown }[];
+  return new Set(rows.flatMap((c) => {
+    const mine = c.sender_id === userId;
+    return isShown(mine ? c.receiver : c.sender) ? [mine ? c.receiver_id : c.sender_id] : [];
+  }));
 }
 
 export type Going = { people: Set<string>; onTeam: boolean };

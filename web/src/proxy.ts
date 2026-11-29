@@ -46,8 +46,10 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   // A team page opened from a story image's QR code or a shared link: counted per day, nothing about who
   // (supabase/admin.sql). Only real page loads, not the app's own prefetches and navigations.
   const ref = searchParams.get("ref");
-  if ((ref === "story" || ref === "link") && /^\/teams\/[^/]+$/.test(pathname) && request.method === "GET" && !request.headers.has("rsc")) {
-    event.waitUntil(Promise.resolve(supabase.rpc("count_visit", { source: ref })));
+  // Only the server knows the secret count_visit asks for; without it nothing is counted.
+  const secret = process.env.VISIT_SECRET;
+  if (secret && (ref === "story" || ref === "link") && /^\/teams\/[^/]+$/.test(pathname) && request.method === "GET" && !request.headers.has("rsc")) {
+    event.waitUntil(Promise.resolve(supabase.rpc("count_visit", { source: ref, secret })));
   }
 
   return response;

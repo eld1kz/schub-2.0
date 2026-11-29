@@ -52,6 +52,8 @@ export type StoryData = {
   // Korean when the team's title and roles are mostly Hangul
   lang: Lang;
   title: string;
+  // No idea picked yet
+  ideaOpen: boolean;
   open: string[];
   event: ReturnType<typeof eventLine>;
   eventTitle: string | null;
@@ -82,7 +84,7 @@ async function photo(url: string) {
 export async function loadStory(id: string): Promise<StoryData | null> {
   const { data } = await publicClient()
     .from("teams")
-    .select(`id, title, roles, owner:profiles(name, avatar_url), team_entries(${entryColumns}), team_applications(role, status, person:profiles(name, avatar_url))`)
+    .select(`id, title, idea_status, roles, owner:profiles(name, avatar_url), team_entries(${entryColumns}), team_applications(role, status, person:profiles(name, avatar_url))`)
     .eq("id", id)
     .is("hidden_at", null)
     .maybeSingle();
@@ -90,6 +92,7 @@ export async function loadStory(id: string): Promise<StoryData | null> {
   const team = data as unknown as {
     id: string;
     title: string;
+    idea_status: string;
     roles: string[];
     owner: Person | null;
     team_entries: Entry[];
@@ -106,6 +109,7 @@ export async function loadStory(id: string): Promise<StoryData | null> {
     id: team.id,
     lang,
     title: team.title,
+    ideaOpen: team.idea_status === "open",
     open: openRoles({ roles: team.roles, team_applications: accepted }),
     event: eventLine(event, today(), lang),
     eventTitle: event?.title ?? null,
@@ -157,7 +161,7 @@ function Qr({ url, size }: { url: string; size: number }) {
   return <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} alt="" width={size} height={size} style={{ borderRadius: 16 }} />;
 }
 
-const allText = (s: StoryData) => [storyText[s.lang].lead, storyText[s.lang].morePeople(0), ...s.slots.map((x) => x.role), s.title, s.event.name, s.event.left ?? "", storyText[s.lang].scan, ...s.open, ...s.members.map((m) => m.name)].join(" ");
+const allText = (s: StoryData) => [storyText[s.lang].lead, storyText[s.lang].morePeople(0), ...s.slots.map((x) => x.role), s.title, s.event.name, s.event.left ?? "", storyText[s.lang].scan, storyText[s.lang].ideaOpen, ...s.open, ...s.members.map((m) => m.name)].join(" ");
 
 // A team's slots, as TeamSlots draws them: five to a row, at most two rows
 const SEAT = { width: 164, box: 128, face: 112, text: 24, perRow: 5, rows: 2 };
@@ -195,10 +199,10 @@ const STORY = { width: 1080, height: 1920, safe: 250, side: 88 };
 export async function storyImage(s: StoryData, theme: StoryTheme, joinUrl: string) {
   const c = palettes[theme];
   const width = STORY.width - STORY.side * 2;
-  const { line } = headline(s.open, s.eventTitle, s.lang);
-  // Two rows of seats leave the headline two lines
-  const lines = s.slots.length > SEAT.perRow ? 2 : 3;
-  const size = fitSize(line, width, lines, 132, 72);
+  const { line } = headline(s.open, s.eventTitle, s.lang, s.ideaOpen);
+  // Two rows of seats leave the headline two lines. "Idea open" makes it longer: a line more, and it may go smaller
+  const lines = (s.slots.length > SEAT.perRow ? 2 : 3) + (s.ideaOpen ? 1 : 0);
+  const size = fitSize(line, width, lines, s.ideaOpen ? 104 : 132, s.ideaOpen ? 60 : 72);
 
   return new ImageResponse(
     (
@@ -229,7 +233,7 @@ export async function storyImage(s: StoryData, theme: StoryTheme, joinUrl: strin
 export async function previewImage(s: StoryData, theme: StoryTheme) {
   const c = palettes[theme];
   const width = 1200 - 64 * 2;
-  const { line, list } = headline(s.open, s.eventTitle, s.lang);
+  const { line, list } = headline(s.open, s.eventTitle, s.lang, s.ideaOpen);
   const size = fitSize(line, width, 2, 84, 48);
   const faces = s.members.slice(0, 5);
   const first = s.members.slice(0, 3).map((m) => m.name).join(", ");

@@ -15,6 +15,8 @@ import { Placement } from "../../u/[id]/awards";
 import { EntryStatusControl, EntryStatusLabel } from "../../entry-status";
 import { SharedProjectEdit } from "./shared-project-edit";
 import { TeamEdit } from "./team-edit";
+import { IdeaOpen } from "../../idea-open";
+import type { IdeaStatus } from "@/lib/ideas";
 import { SignInButton } from "../../sign-in";
 import { EditDialog } from "../../u/[id]/edit-dialog";
 
@@ -99,6 +101,9 @@ export type Team = {
   id: string;
   title: string;
   description: string;
+  // "open": no idea yet (lib/ideas.ts); the title is the team's name and the focus areas stand where the pitch would
+  idea_status: IdeaStatus;
+  focus_areas: string[];
   roles: string[];
   // Optional notes on open roles, by role
   role_notes: Record<string, string>;
@@ -120,7 +125,7 @@ export type Team = {
 // `sharedProject`: what the team built (lib/shared-projects.ts), shown with `award`, the team's best award.
 // `results`: awards linked to the team, best first, shown next to the event they're for
 // `canRecord`: the owner may record it now (the event has ended, or there is none)
-export function TeamView({ team: t, applications, userId, isGuest, connections, contacts = {}, shareVersion, suggestions = {}, sharedProject = null, award, results = [], canRecord = false, report }: {
+export function TeamView({ team: t, applications, userId, isGuest, connections, contacts = {}, shareVersion, suggestions = {}, sharedProject = null, award, results = [], canRecord = false, hidden = false, report, tabs }: {
   team: Team;
   applications: Application[];
   userId: string;
@@ -133,8 +138,12 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
   award?: Award;
   results?: Award[];
   canRecord?: boolean;
+  // Hidden by an admin: it can't be deleted (supabase/moderation.sql)
+  hidden?: boolean;
   // "Report this team", for signed-in visitors who aren't its owner (report-link.tsx)
   report?: ReactNode;
+  // The Team and Room tabs, for who may open the room (team-tabs.tsx)
+  tabs?: ReactNode;
 }) {
   const { owner, opportunity } = t;
   const roles = t.roles;
@@ -205,7 +214,12 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
             <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl sm:tracking-tighter">{t.title}</h1>
             {isOwner && <TeamEdit team={t} applications={applications} />}
           </div>
-          {t.description && <p className="max-w-prose text-base leading-relaxed text-pretty whitespace-pre-wrap">{t.description}</p>}
+          {tabs}
+          {t.idea_status === "open" ? (
+            <IdeaOpen areas={t.focus_areas} />
+          ) : (
+            t.description && <p className="max-w-prose text-base leading-relaxed text-pretty whitespace-pre-wrap">{t.description}</p>
+          )}
           {(t.languages.length > 0 || t.work_mode) && (
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink2">
               {t.languages.length > 0 && <span><span className="text-muted">Team language:</span> <span className="font-medium text-foreground">{t.languages.join(", ")}</span></span>}
@@ -275,7 +289,7 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
                         {result && <Placement placement={result.placement} className="mt-1" />}
                       </div>
                       {isOwner ? (
-                        <EntryStatusControl teamId={t.id} teamTitle={t.title} event={o} status={e.status} userId={userId} />
+                        <EntryStatusControl entryId={e.id} teamTitle={t.title} event={o} status={e.status} userId={userId} />
                       ) : (
                         <EntryStatusLabel status={e.status} />
                       )}
@@ -352,7 +366,7 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
           </Section>
         )}
 
-        {isOwner && (
+        {isOwner && !hidden && (
           <form action={deleteTeam.bind(null, t.id)} className="border-t border-line2 pt-6">
             <SubmitButton variant="bare" className="text-sm text-ink2 hover:text-danger">Delete team</SubmitButton>
           </form>

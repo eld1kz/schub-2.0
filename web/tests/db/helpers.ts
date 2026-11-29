@@ -1,6 +1,7 @@
 // Shared setup for the database permission tests (npm run test:db).
 // They sign in as seeded users of the LOCAL Supabase and check what each one can read and write.
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect } from "vitest";
 import { SEEDED_ADMIN_FACTOR, SEEDED_ADMIN_SECRET, totp } from "../totp";
@@ -16,6 +17,11 @@ export const url = status.API_URL;
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url)) throw new Error(`Refusing to run against ${url}: local Supabase only`);
 
 const publishableKey = status.PUBLISHABLE_KEY ?? status.ANON_KEY;
+
+// Straight SQL against the local database container, as its owner, for what the API can't show or do
+const container = `supabase_db_${readFileSync("supabase/config.toml", "utf8").match(/^project_id = "(.*)"/m)?.[1]}`;
+export const sql = (query: string) => execFileSync("docker", ["exec", "-i", container, "psql", "-tA", "-U", "postgres", "-d", "postgres", "-c", query], { encoding: "utf8" }).trim();
+
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 
 export type Client = SupabaseClient;
