@@ -8,8 +8,11 @@ import { Button, CloseIcon, ErrorText, IconButton, Modal, ModalGrabber, buttonCl
 type Props = {
   title: string;
   // "edit" is a pencil; "link" is "+ cta" in accent text; "button" is the outlined "+ cta" in an empty section;
-  // "action" is a plain outlined button reading `cta`
-  trigger: "edit" | "link" | "button" | "action";
+  // "action" is a plain outlined button reading `cta`; "custom" is the button given in `custom`
+  trigger: "edit" | "link" | "button" | "action" | "custom";
+  custom?: { label: string; title: string; className: string; children: ReactNode };
+  // Open as soon as it's on the page
+  defaultOpen?: boolean;
   label: string;
   // Text of the link and button triggers; defaults to `label`
   cta?: string;
@@ -35,9 +38,9 @@ function PencilIcon() {
 
 // One section's form in a modal: a bottom sheet on phones, near the top of the screen from sm up.
 // The native modal dialog traps focus, closes on Escape and hands focus back to the trigger.
-export function EditDialog({ title, trigger, label, cta = label, note, save, remove, tall = false, submit = "Save", done = "Saved", optimistic = false, children }: Props) {
+export function EditDialog({ title, trigger, custom, defaultOpen = false, label, cta = label, note, save, remove, tall = false, submit = "Save", done = "Saved", optimistic = false, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   // What pressing Save found missing
   const { missing, check, recheck, clear } = useFormCheck();
@@ -93,6 +96,11 @@ export function EditDialog({ title, trigger, label, cta = label, note, save, rem
   }
 
   const triggers = {
+    custom: custom && (
+      <button type="button" onClick={show} aria-label={custom.label} title={custom.title} className={custom.className}>
+        {custom.children}
+      </button>
+    ),
     edit: (
       <IconButton label={label} onClick={show}>
         <PencilIcon />

@@ -94,3 +94,6 @@ export function formatPeriod(start: string, end: string | null, now = new Date()
 export function sortExperiences<T extends { start_date: string; end_date: string | null }>(entries: T[]) {
   return [...entries].sort((a, b) => Number(a.end_date !== null) - Number(b.end_date !== null) || b.start_date.localeCompare(a.start_date));
 }
+
+// What stands in for a photo: the first letters of the first two words ("Minji Kim": "MK", "김지우": "김")
+export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => [...w][0].toUpperCase()).join("") || "?";

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { knownRoles, ROLE_NOTE_MAX, ROLES, rolesWithNotes } from "./roles";
+import { knownRoles, openSpotTitle, ROLE_NOTE_MAX, ROLES, rolesWithNotes } from "./roles";
 
 describe("knownRoles", () => {
   it("keeps listed roles in their listed spelling, once each, and drops the rest", () => {
@@ -36,5 +36,16 @@ describe("ROLES", () => {
     const sql = readFileSync(new URL("../../supabase/open-to-team.sql", import.meta.url), "utf8");
     const listed = sql.match(/wanted_roles <@ array\[([^\]]*)\]/)?.[1] ?? "";
     expect([...listed.matchAll(/'([^']*)'/g)].map((m) => m[1])).toEqual(ROLES);
+  });
+});
+
+describe("openSpotTitle", () => {
+  it("calls only developers developers, with the right article", () => {
+    expect(openSpotTitle("Backend")).toBe("Open spot: looking for a Backend developer");
+    expect(openSpotTitle("iOS")).toBe("Open spot: looking for an iOS developer");
+    expect(openSpotTitle("Designer")).toBe("Open spot: looking for a Designer");
+    expect(openSpotTitle("Marketing")).toBe("Open spot: looking for someone for Marketing");
+    // Typed in by an older team
+    expect(openSpotTitle("iOS developer")).toBe("Open spot: looking for an iOS developer");
   });
 });

@@ -72,7 +72,7 @@ export default async function YourTeamsPage() {
   const slots = (team: TeamSummary | null) => {
     if (!team) return null;
     const current = withCurrentEvent(team, day);
-    return <TeamRowSlots slots={toSlots(team, userId, connections)} closed={recruitingRoles(current, day).length === 0 && openRoles(team).length > 0} />;
+    return <TeamRowSlots slots={toSlots(team, userId, connections)} closed={recruitingRoles(current, day).length === 0 && openRoles(team).length > 0} open={{ kind: "link", teamId: team.id, guest: false }} />;
   };
   const memberOf = mine.filter((a) => a.status === "accepted");
   const invitations = mine.filter((a) => a.direction === "invite" && a.status === "pending");

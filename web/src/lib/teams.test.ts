@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { currentEntry, memberSummary, recruitingRoles, teamMembers, teamRank, universitiesLabel, withCurrentEvent, type Entry, type Member, type TeamSummary } from "./teams";
 
-const person = (id: string, university = ""): Member => ({ id, name: `Person ${id}`, avatar_url: "", university, open_to_collaborate: false });
+const person = (id: string, university = ""): Member => ({ id, name: `Person ${id}`, avatar_url: "", university, open_to_collaborate: false, share_photo: false });
 const team = (over: Partial<TeamSummary> = {}): TeamSummary => ({
   id: "t",
   title: "T",
@@ -10,6 +10,7 @@ const team = (over: Partial<TeamSummary> = {}): TeamSummary => ({
   roles: ["Backend", "Designer"],
   languages: [],
   work_mode: "",
+  show_photos: false,
   owner_id: "owner",
   owner: person("owner", "Korea University"),
   team_entries: [],

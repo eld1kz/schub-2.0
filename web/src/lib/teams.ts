@@ -5,7 +5,7 @@ import type { IdeaStatus } from "@/lib/ideas";
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 // A team member as rows show them; all of it is public on profiles
-export type Member = { id: string; name: string; avatar_url: string; university: string; open_to_collaborate: boolean };
+export type Member = { id: string; name: string; avatar_url: string; university: string; open_to_collaborate: boolean; share_photo: boolean };
 
 // How far a team got in an event it entered (supabase/team-entries.sql), in order
 export const ENTRY_STATUSES = { going: "Going", registered: "Registered", submitted: "Submitted", placed: "Placed" } as const;
@@ -43,6 +43,8 @@ export type TeamSummary = {
   // Working languages and work mode (lib/languages.ts); empty when not given
   languages: string[];
   work_mode: string;
+  // The owner lets share images show photos of members who allow it (supabase/share-photos.sql)
+  show_photos: boolean;
   owner_id: string;
   owner: Member | null;
   // Every event the team entered, and the current one (withCurrentEvent)
@@ -53,9 +55,9 @@ export type TeamSummary = {
   team_applications: { role: string; status: string; direction: string; user_id: string; person: Member | null }[];
 };
 
-const member = "id, name, avatar_url, university, open_to_collaborate";
+const member = "id, name, avatar_url, university, open_to_collaborate, share_photo";
 export const teamSummaryColumns =
-  `id, title, idea_status, focus_areas, roles, languages, work_mode, owner_id, owner:profiles(${member}), team_entries(${entryColumns}), team_applications(role, status, direction, user_id, person:profiles(${member}))`;
+  `id, title, idea_status, focus_areas, roles, languages, work_mode, show_photos, owner_id, owner:profiles(${member}), team_entries(${entryColumns}), team_applications(role, status, direction, user_id, person:profiles(${member}))`;
 
 // Rows from a teamSummaryColumns query, each with its current event
 export const teamSummaries = (data: unknown, day: string) => ((data ?? []) as Omit<TeamSummary, "opportunity">[]).map((t) => withCurrentEvent(t, day));

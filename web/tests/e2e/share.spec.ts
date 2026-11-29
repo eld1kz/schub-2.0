@@ -146,3 +146,60 @@ test("owners get Share as the main button, and on their rows in Your teams", asy
   await page.getByRole("button", { name: "Share Testerson Robotics" }).click();
   await expect(page.getByRole("dialog", { name: "Share this team" }).getByRole("img", { name: "Story image for Testerson Robotics" })).toBeVisible();
 });
+
+test("the images show a photo only when the owner switched photos on and the member allowed theirs", async ({ browser, request }) => {
+  const db = service();
+  const photoPath = `${id(14)}/share-e2e.png`;
+  // The owner's photo: any uploaded picture will do
+  const picture = await (await request.get(`/teams/${team(1)}/og.png`)).body();
+  await db.storage.from("media").upload(photoPath, picture, { contentType: "image/png", upsert: true });
+  const before = (await db.from("profiles").select("avatar_url").eq("id", id(14)).single()).data!.avatar_url;
+  await db.from("profiles").update({ avatar_url: db.storage.from("media").getPublicUrl(photoPath).data.publicUrl }).eq("id", id(14));
+  const images = async () => [(await png(await request.get(`/teams/${robotics}/story.png`))).bytes, (await png(await request.get(`/teams/${robotics}/og.png`))).bytes];
+  const same = (a: Buffer[], b: Buffer[]) => a.map((bytes, i) => bytes.equals(b[i]));
+  const context = await browser.newContext();
+  try {
+    const initials = await images();
+    await signInAs(context, 14);
+    const page = await context.newPage();
+
+    // The owner's switch alone changes nothing
+    await page.goto(`/teams/${robotics}`);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Share this team" });
+    const toggle = dialog.getByRole("checkbox", { name: "Show member photos" });
+    await expect(toggle).not.toBeChecked();
+    const preview = dialog.getByRole("img", { name: /Story image/ });
+    const address = await preview.getAttribute("src");
+    await dialog.getByText("Show member photos").click();
+    await expect.poll(async () => (await db.from("teams").select("show_photos").eq("id", robotics).single()).data?.show_photos).toBe(true);
+    expect(same(await images(), initials)).toEqual([true, true]);
+
+    // With the member's own switch too, both images carry the photo, at a new address
+    await page.goto("/settings");
+    await expect(page.getByRole("checkbox", { name: "Allow my photo in share images" })).not.toBeChecked();
+    await page.getByText("Allow my photo in share images").click();
+    await expect.poll(async () => (await db.from("profiles").select("share_photo").eq("id", id(14)).single()).data?.share_photo).toBe(true);
+    expect(same(await images(), initials)).toEqual([false, false]);
+    await page.goto(`/teams/${robotics}`);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await expect(preview).not.toHaveAttribute("src", address!);
+
+    // And off again from the team's side
+    await dialog.getByText("Show member photos").click();
+    await expect.poll(async () => same(await images(), initials)).toEqual([true, true]);
+
+    // Nobody else gets the owner's switch
+    await context.clearCookies();
+    await signInAs(context, 1);
+    await page.goto(`/teams/${robotics}`);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "Copy link" })).toBeVisible();
+    await expect(toggle).toHaveCount(0);
+  } finally {
+    await context.close();
+    await db.from("teams").update({ show_photos: false }).eq("id", robotics);
+    await db.from("profiles").update({ share_photo: false, avatar_url: before }).eq("id", id(14));
+    await db.storage.from("media").remove([photoPath]);
+  }
+});

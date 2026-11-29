@@ -2,14 +2,15 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { publicClient } from "@/lib/supabase/server";
-import { photoUrl } from "@/lib/portfolio";
+import { initials, photoUrl } from "@/lib/portfolio";
 import { currentEntry, entryColumns, openRoles, teamSlots, type Entry } from "@/lib/teams";
 import { hasEnded, today } from "@/lib/opportunities";
-import { clampLines, textWidth, eventLine, firstName, fitSize, headline, qrPath, storyLang, storyText, type Lang, type StoryTheme } from "@/lib/story";
+import { clampLines, textWidth, eventLine, firstName, fitSize, headline, mayShowPhoto, qrPath, storyLang, storyText, type Lang, type StoryTheme } from "@/lib/story";
 
 // The shareable team images: a 1080x1920 story and a 1200x630 link preview. Satori draws them from
 // JSX with inline style objects (it has no stylesheet), so this file is the one place styles are inline.
-// Only public data goes in: the team's title and roles, its event, and members' first names and photos.
+// Only public data goes in: the team's title and roles, its event, and members' first names and initials, with
+// photos only where both the owner and the member allowed it (mayShowPhoto).
 
 const SANS = "Instrument Sans, Noto Sans KR";
 const MONO = "Plex Mono, Noto Sans KR";
@@ -45,8 +46,8 @@ async function fonts(text: string) {
   return list;
 }
 
-type Person = { name: string; avatar_url: string };
-type Member = { name: string; photo: string | null };
+type Person = { name: string; avatar_url: string; share_photo: boolean };
+type Member = { name: string; initials: string; photo: string | null };
 export type StoryData = {
   id: string;
   // Korean when the team's title and roles are mostly Hangul
@@ -84,7 +85,7 @@ async function photo(url: string) {
 export async function loadStory(id: string): Promise<StoryData | null> {
   const { data } = await publicClient()
     .from("teams")
-    .select(`id, title, idea_status, roles, owner:profiles(name, avatar_url), team_entries(${entryColumns}), team_applications(role, status, person:profiles(name, avatar_url))`)
+    .select(`id, title, idea_status, roles, show_photos, owner:profiles(name, avatar_url, share_photo), team_entries(${entryColumns}), team_applications(role, status, person:profiles(name, avatar_url, share_photo))`)
     .eq("id", id)
     .is("hidden_at", null)
     .maybeSingle();
@@ -94,6 +95,7 @@ export async function loadStory(id: string): Promise<StoryData | null> {
     title: string;
     idea_status: string;
     roles: string[];
+    show_photos: boolean;
     owner: Person | null;
     team_entries: Entry[];
     team_applications: { role: string; status: string; person: Person | null }[];
@@ -103,7 +105,7 @@ export async function loadStory(id: string): Promise<StoryData | null> {
   const accepted = team.team_applications.filter((a) => a.status === "accepted");
   const people = [team.owner, ...accepted.map((a) => a.person)].filter((p): p is Person => p !== null);
   const lang = storyLang([team.title, ...team.roles]);
-  const faces = new Map(await Promise.all(people.map(async (p) => [p, { name: firstName(p.name), photo: await photo(p.avatar_url) }] as const)));
+  const faces = new Map(await Promise.all(people.map(async (p) => [p, { name: firstName(p.name), initials: initials(p.name), photo: mayShowPhoto(team, p) ? await photo(p.avatar_url) : null }] as const)));
   const slots = teamSlots({ roles: team.roles, owner: team.owner, team_applications: accepted }, storyText[lang].lead);
   return {
     id: team.id,
@@ -148,7 +150,7 @@ function Face({ m, c, size }: { m: Member; c: Palette; size: number }) {
     <img src={m.photo} alt="" width={size} height={size} style={{ borderRadius: size, objectFit: "cover" }} />
   ) : (
     <div style={{ display: "flex", width: size, height: size, borderRadius: size, background: c.chip, color: c.ink2, alignItems: "center", justifyContent: "center", fontSize: size * 0.4, fontWeight: 600 }}>
-      {[...m.name][0]?.toLocaleUpperCase() ?? "?"}
+      {m.initials}
     </div>
   );
 }
@@ -161,7 +163,7 @@ function Qr({ url, size }: { url: string; size: number }) {
   return <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} alt="" width={size} height={size} style={{ borderRadius: 16 }} />;
 }
 
-const allText = (s: StoryData) => [storyText[s.lang].lead, storyText[s.lang].morePeople(0), ...s.slots.map((x) => x.role), s.title, s.event.name, s.event.left ?? "", storyText[s.lang].scan, storyText[s.lang].ideaOpen, ...s.open, ...s.members.map((m) => m.name)].join(" ");
+const allText = (s: StoryData) => [storyText[s.lang].lead, storyText[s.lang].morePeople(0), ...s.slots.map((x) => x.role), s.title, s.event.name, s.event.left ?? "", storyText[s.lang].scan, storyText[s.lang].ideaOpen, ...s.open, ...s.members.flatMap((m) => [m.name, m.initials])].join(" ");
 
 // A team's slots, as TeamSlots draws them: five to a row, at most two rows
 const SEAT = { width: 164, box: 128, face: 112, text: 24, perRow: 5, rows: 2 };
@@ -180,7 +182,7 @@ function Seats({ s, c }: { s: StoryData; c: Palette }) {
         <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, width: SEAT.width }}>
           {slot.filled ? (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-              <div style={tile}><Face m={slot.member ?? { name: "", photo: null }} c={c} size={SEAT.face} /></div>
+              <div style={tile}><Face m={slot.member ?? { name: "", initials: "?", photo: null }} c={c} size={SEAT.face} /></div>
               {label(slot.role, c.ink2)}
             </div>
           ) : (

@@ -3,7 +3,9 @@
 import { Share } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
+import { setShowPhotos } from "@/app/actions";
 import { qrPath, storyPath, type StoryTheme } from "@/lib/story";
+import { SavedSwitch } from "./saved-switch";
 import { Button, IconButton, Modal, ModalGrabber, ModalHeader, buttonClass, Icon } from "@/components/ui";
 
 // Sharing a team as a story image (/teams/[id]/story.png). Which options show depends on what the device can do,
@@ -30,21 +32,23 @@ function canCopyImages() {
 
 // The image for the chosen theme, fetched ahead so Share can run straight from the tap
 function useStoryBlob({ teamId, version }: Team, theme: StoryTheme, enabled: boolean) {
-  const [blobs, setBlobs] = useState<Partial<Record<StoryTheme, Blob>>>({});
+  // By address, so a changed team (a new version) is fetched again
+  const path = storyPath(teamId, theme, version);
+  const [blobs, setBlobs] = useState<Record<string, Blob>>({});
   const [failed, setFailed] = useState(false);
-  const has = Boolean(blobs[theme]);
+  const has = Boolean(blobs[path]);
   useEffect(() => {
     if (!enabled || has) return;
     let gone = false;
-    fetch(storyPath(teamId, theme, version))
+    fetch(path)
       .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(String(res.status)))))
-      .then((blob) => !gone && setBlobs((b) => ({ ...b, [theme]: blob })))
+      .then((blob) => !gone && setBlobs((b) => ({ ...b, [path]: blob })))
       .catch(() => !gone && setFailed(true));
     return () => {
       gone = true;
     };
-  }, [enabled, has, teamId, theme, version]);
-  return { blob: blobs[theme] ?? null, failed };
+  }, [enabled, has, path]);
+  return { blob: blobs[path] ?? null, failed };
 }
 
 function ThemeToggle({ theme, onChange }: { theme: StoryTheme; onChange: (t: StoryTheme) => void }) {
@@ -121,8 +125,8 @@ function ShareIcon() {
 }
 
 // The Share button and its dialog. `variant`: "primary" for the team's owner, "outline" for everyone else,
-// "icon" on the rows in Your teams.
-export function ShareTeamButton({ variant, ...team }: Team & { variant: "primary" | "outline" | "icon" }) {
+// "icon" on the rows in Your teams. `photos`: for the owner only, whether "Show member photos" is on.
+export function ShareTeamButton({ variant, photos, ...team }: Team & { variant: "primary" | "outline" | "icon"; photos?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [layout, setLayout] = useState<"phone" | "laptop">("laptop");
@@ -162,6 +166,12 @@ export function ShareTeamButton({ variant, ...team }: Team & { variant: "primary
             <div className="flex min-w-0 flex-col gap-4">
               <p className="text-sm text-ink2">A story image with the open roles and a QR code to the team.</p>
               <ThemeToggle theme={theme} onChange={setTheme} />
+              {photos !== undefined && (
+                <div className="flex flex-col gap-1">
+                  <SavedSwitch name="show_photos" label="Show member photos" on={photos} save={setShowPhotos.bind(null, team.teamId)} />
+                  <p className="text-meta text-ink2">Only members who allow it in Settings show a photo. Others show initials.</p>
+                </div>
+              )}
               {layout === "phone" ? (
                 <div className="flex flex-col gap-2">
                   <button type="button" onClick={actions.share} disabled={!blob} className={buttonClass({ size: "lg" })}><ShareIcon />Share</button>

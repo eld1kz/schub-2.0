@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { photoUrl } from "@/lib/portfolio";
+import { initials, photoUrl } from "@/lib/portfolio";
 
 // A person's photo (uploaded, else from Google or GitHub), or their initials (DESIGN.md)
 export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "profile";
@@ -34,12 +34,12 @@ export function Avatar({ url, name, size = "md", ring = null, stacked = false, s
   className?: string;
 }) {
   const photo = photoUrl(url);
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+  const letters = initials(name);
   const s = sizes[size];
   const ringClass = stacked ? stackedRings[ring ?? "none"] : ring ? rings[ring] : "";
   return (
     <div className={`relative grid shrink-0 place-items-center overflow-hidden bg-chip font-semibold text-ink2 ${square ? "rounded-md" : "rounded-full"} ${s.box} ${s.text} ${ringClass} ${className}`}>
-      {photo ? <Image src={photo} alt="" fill sizes={s.px} className="object-cover" priority={priority} /> : initials}
+      {photo ? <Image src={photo} alt="" fill sizes={s.px} className="object-cover" priority={priority} /> : letters}
     </div>
   );
 }
