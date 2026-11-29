@@ -13,7 +13,7 @@ const empty = {
   interests: [],
   github: "",
   linkedin: "",
-  open_to_collaborate: false,
+  entries: 0,
 };
 
 const complete = {
@@ -26,7 +26,7 @@ const complete = {
   interests: ["edtech"],
   github: "https://github.com/x",
   linkedin: "",
-  open_to_collaborate: true,
+  entries: 1,
 };
 
 describe("completionScore", () => {
@@ -51,7 +51,7 @@ describe("completionScore", () => {
   it("adds up the points of each part", () => {
     expect(completionScore({ ...empty, avatar_url: photo }).score).toBe(15);
     expect(completionScore({ ...empty, name: "A" }).score).toBe(10);
-    expect(completionScore({ ...empty, open_to_collaborate: true }).score).toBe(5);
+    expect(completionScore({ ...empty, entries: 2 }).score).toBe(5);
     expect(completionScore({ ...empty, linkedin: "https://linkedin.com/in/x" }).score).toBe(10);
   });
 
