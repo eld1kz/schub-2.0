@@ -5,7 +5,7 @@ import { A, awardId, opportunityId, teamId, type Client } from "./helpers";
 export const allTables = [
   "profiles", "posts", "ideas", "connections", "opportunities", "reports", "opportunity_participants",
   "teams", "team_applications", "projects", "experiences", "awards", "award_teammates", "notifications", "admins",
-  "suspensions", "admin_actions", "app_secrets",
+  "suspensions", "admin_actions", "app_secrets", "blocked_identities",
 ];
 
 // One plausible row per table, written as `me`
@@ -28,6 +28,7 @@ export const newRows = (me: string): Record<string, Record<string, unknown>> => 
   suspensions: { user_id: me, reason: "Self" },
   admin_actions: { admin_id: me, action: "hide", target_type: "person", target_id: A },
   app_secrets: { name: "guest", value: "guest-guest-guest-guest" },
+  blocked_identities: { hash: "guest" },
 });
 
 // A change to every row: each table has at least one of these columns
@@ -36,11 +37,11 @@ const updates: Record<string, Record<string, unknown>> = {
   opportunities: { status: "removed" }, reports: { status: "dismissed" }, opportunity_participants: { note: "Hacked" },
   teams: { title: "Hacked" }, team_applications: { status: "accepted" }, projects: { title: "Hacked" },
   experiences: { role: "Hacked" }, awards: { placement: "Winner" }, award_teammates: { status: "confirmed" },
-  notifications: { read: true }, admins: { user_id: A }, suspensions: { reason: "Changed" }, admin_actions: { reason: "Changed" }, app_secrets: { value: "changed-changed-changed" },
+  notifications: { read: true }, admins: { user_id: A }, suspensions: { reason: "Changed" }, admin_actions: { reason: "Changed" }, app_secrets: { value: "changed-changed-changed" }, blocked_identities: { hash: "changed" },
 };
 
 // Matches every row (each of these columns is never null)
-const everyRow = (table: string) => (table === "admins" ? "user_id" : table === "app_secrets" ? "name" : "created_at");
+const everyRow = (table: string) => (table === "admins" ? "user_id" : table === "app_secrets" ? "name" : table === "blocked_identities" ? "hash" : "created_at");
 
 export async function triesToWriteEverything(client: Client, me: string) {
   for (const table of allTables) {

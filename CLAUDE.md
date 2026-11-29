@@ -113,7 +113,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -147,8 +147,11 @@ Tables:
 - `admin_actions` — the audit log: admin_id, action, target_type, target_id, reason, details (before / after),
   created_at. Append-only for everyone, the service role included; written only by the `admin_*` functions, and
   changed only to replace a deleted account's id (`leaving.sql`)
-- `suspensions` — user_id, reason. A suspended member reads but can't write: a restrictive policy on every
-  table and on Storage. A new table needs the same three policies (the loop in `admin.sql`)
+- `suspensions` — user_id, reason. A suspended member reads but can't write (except deleting their own files, or
+  their account): a restrictive policy on every table and on Storage uploads. A new table needs the same three policies (the loop in `admin.sql`)
+- `blocked_identities` — a keyed hash of the Google, GitHub or Kakao account id of an account deleted while
+  suspended, and expires_at (1 year); nothing else. A new account with that sign-in starts suspended, and
+  `admin_unsuspend` forgets it (`rejoin-block.sql`). No one reads it through the API
 - `visits` — per day, how often a team link was opened from a story image (`?ref=story`) or a shared link
   (`?ref=link`); counts only, written by `count_visit()`, which needs the secret in `app_secrets` (the app sends
   `VISIT_SECRET`, server only; unset counts nothing), read only in `admin_overview()`
@@ -212,7 +215,7 @@ Privacy details that are easy to break:
   After the first sign-in with any method, `/onboarding` collects the basics.
 - Members delete their own account from /settings: `deleteAccount` removes their files from Storage, then
   calls `delete_my_account()` (`delete-account.sql`), which hands owned teams to the member accepted earliest
-  and deletes the auth user; the rest cascades. The last admin can't. Nor can someone suspended; hidden people can. Reports and the admin
+  and deletes the auth user; the rest cascades. The last admin can't. Hidden and suspended people can. Reports and the admin
   log stay, with the account's id replaced by a random one (`leaving.sql`). A new table that references a user must
   cascade or be handled there (`tests/db/delete-account.test.ts` checks every foreign key).
 - Never trust client-sent user IDs; read the user from the server session

@@ -345,15 +345,11 @@ describe("suspended members", () => {
     );
   });
 
-  it("can't upload, replace or delete files, or delete their account", async () => {
+  // Deleting them, and the account, they can (rejoin-block.sql; security.test.ts)
+  it("can't upload or replace files", async () => {
     const path = `${me}/suspended-${Date.now()}.png`;
     expectRefused(await suspended.storage.from("media").upload(path, new Blob(["x"], { type: "image/png" }), { contentType: "image/png" }));
     expect((await service.storage.from("media").list(me)).data?.some((f) => path.endsWith(f.name))).toBe(false);
-    const { data } = await suspended.rpc("my_account_deletion_blocker");
-    expect(data).toContain("suspended");
-    await expectNoChange(["profiles"], async () => {
-      expectRefused(await suspended.rpc("delete_my_account"));
-    });
   });
 
   it("can write again once unsuspended", async () => {
