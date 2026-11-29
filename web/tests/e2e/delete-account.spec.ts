@@ -32,7 +32,7 @@ test("delete your account from Settings: signed out, profile gone, the team hand
   // Signed out, on the landing page, with the sign-in method forgotten
   await expect(page).toHaveURL(/\/\?deleted=1$/);
   await expect(page.getByRole("status")).toHaveText("Your account was deleted.");
-  await expect(page.getByRole("heading", { level: 1, name: "Find teammates for hackathons and projects." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Find your team." })).toBeVisible();
   expect((await context.cookies()).map((c) => c.name)).not.toContain("last_sign_in_method");
   expect((await context.cookies()).some((c) => c.name.includes("auth-token"))).toBe(false);
 
