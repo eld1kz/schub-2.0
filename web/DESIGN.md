@@ -1,7 +1,9 @@
 # Schub design system
 
-Direction A ("Document"): calm and CV-like. No cards: structure comes from full-width rules and a fixed label
-column. One indigo accent, neutral everything else.
+Direction A ("Document"): calm and CV-like. Structure comes from full-width rules and, on profile, team page and
+settings, a fixed label column. One indigo accent, neutral everything else. The landing page's language carries into
+the app: big titles under mono eyebrows, roomier sections on list pages, product panels for one thing at a time, a
+gentle rise as a page opens, and the team room told in the dark like the landing's story.
 
 Everything a page looks like comes from two places:
 
@@ -41,16 +43,17 @@ There are no palette colors (`zinc-500`, `white`, `red-600`). A new color is a n
 ### Type
 
 Instrument Sans (`font-sans`) for everything. IBM Plex Mono (`font-mono`) for skill chips, periods and small
-uppercase labels. Eight sizes plus one for the landing page. Line height comes with each; letter spacing with
+uppercase labels. Eight sizes, plus page titles and the landing page's. Line height comes with each; letter spacing with
 those from `xl` up.
 
 | Class | Size | Use |
 |---|---|---|
 | `text-hero` | 60 to 168px, with the screen | The landing page's headline |
 | `text-headline` | 36 to 88px, with the screen | A landing story scene's title |
+| `text-title` | 40 to 72px, with the screen | Page titles (`PageHeader big`), the room's event |
 | `text-display` | 56px | The landing page's heading |
-| `text-3xl` | 36px | Page titles from sm up |
-| `text-2xl` | 28px | Page titles on phones |
+| `text-3xl` | 36px | Admin, settings and form titles from sm up |
+| `text-2xl` | 28px | The same on phones; stacked section titles from sm up |
 | `text-xl` | 20px | Modal titles, timeline titles from sm up |
 | `text-lg` | 17px | Row titles, headlines |
 | `text-base` | 15px | Body text, inputs |
@@ -135,13 +138,16 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | `scene-*` | What moves inside a `ScrollScene`, and on which scroll step |
 | `motion-toast` | The toast |
 | `skeleton`, `animate-pop`, `animate-spin` | Loading blocks, counts, spinners |
+| `animate-enter`, `enter-delay-1`, `enter-delay-2` | Rising in as a page opens: the big header, then what follows it a beat later (`Panel enter`) |
 
 ## Components
 
 | Component | Use it for |
 |---|---|
-| `PageHeader` | The top of every page: title, a line about it, the page's action. `stack` for detail pages (the action goes under the title on phones), `ruled` for forms, `eyebrow` for a MonoLabel above |
-| `Section` | A titled section with the title in the label column (profile, team page, settings). `count`, `add` (+ Add under the title), `owner` + `edit` (the pencil), `quiet` for an empty one on your own page |
+| `PageHeader` | The top of every page: title, a line about it, the page's action. `big` everywhere but admin, settings and forms: the `text-title` scale, rising in. `stack` for detail pages (the action goes under the title on phones), `ruled` for forms, `eyebrow` for a muted MonoLabel above |
+| `Section` | A titled section with the title in the label column (profile, team page, settings). `count`, `add` (+ Add under the title), `owner` + `edit` (the pencil), `quiet` for an empty one on your own page. `stacked` on list pages and in the room: the title across the top, the count as a mono label, more room |
+| `Panel` | The landing's product panel: a rounded box on `surface` with a mono `label`. One thing at a time (a countdown, a checklist), never around a list. `enter` 0 to 2 rises it in after the header |
+| `Stage`, `StageHead` | The landing's story, always dark: the team room. `bleed` (default) makes it a band from edge to edge under the top bar; `StageHead` is the scene head, a line filling to `progress`, a `text-title` title and a mono label |
 | `SectionTitle` | A full-width title over a ruled list, on pages without a label column |
 | `Row` | One item of a ruled list: a team, a person, an application. `media` (avatar column), `actions` (right side), `stack` (actions under the content on phones), `center`, `flush` (no space above the first), `spacious`, `href` (the whole row links there, no rules, an accent highlight with a bar that follows the pointer or the keyboard, and an Enter hint from sm up. Mark the title link `data-row-main`; `linkedRowClass` and `RowMark` for rows drawn by hand) |
 | `CheckRow` | A checklist line: checkbox and label, struck through once ticked, with an assignee or a button beside it |

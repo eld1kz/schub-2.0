@@ -9,7 +9,7 @@ const palette = new RegExp(`^(${COLOR_UTILS})(-[trblxyse])?-(${PALETTE})(-\\d+)?
 // Spacing steps, in Tailwind's quarter-rem units: 2-32px, then 48, 64 and 80px for layout, and the named ones
 const STEPS = new Set(["0", "0.5", "1", "1.5", "2", "3", "4", "6", "8", "12", "16", "20", "auto", "bar", "safe", "safe-4"]);
 const spacing = /^-?((?:m|p)[xytblrse]?|gap(?:-[xy])?|space-[xy]|scroll-[mp][xytblrse]?)-(.+)$/;
-const SIZES = new Set(["xs", "meta", "sm", "base", "lg", "xl", "2xl", "3xl", "display"]);
+const SIZES = new Set(["xs", "meta", "sm", "base", "lg", "xl", "2xl", "3xl", "display", "title"]);
 const typeSize = /^text-(\d?xs|sm|base|lg|meta|display|\d?xl)$/;
 
 // The utility part of a class: what's left after its variants (sm:, hover:, [&+&]:) and a leading "!"
@@ -32,7 +32,7 @@ export function problem(token) {
   const s = u.match(spacing);
   if (s && !STEPS.has(s[2]) && !s[2].startsWith("(")) return `"${token}" is off the spacing scale (0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 20, bar, safe, safe-4)`;
   const t = u.match(typeSize);
-  if (t && !SIZES.has(t[1])) return `"${token}" isn't a type size; use xs, meta, sm, base, lg, xl, 2xl, 3xl or display`;
+  if (t && !SIZES.has(t[1])) return `"${token}" isn't a type size; use xs, meta, sm, base, lg, xl, 2xl, 3xl, display or title`;
   return null;
 }
 

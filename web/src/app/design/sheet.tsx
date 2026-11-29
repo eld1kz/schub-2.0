@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Pencil, Briefcase } from "lucide-react";
-import { Avatar, Button, ButtonLink, CheckRow, CheckChip, Chip, ChipList, CloseIcon, Combobox, ComboboxPanel, EmptyState, ErrorText, Field, FieldLabel, IconButton, Input, MonoLabel, PageHeader, PageSkeleton, Row, ScrollScene, Section, SectionTitle, Skeleton, Switch, Tabs, Textarea, Timeline, TimelineEntry, ToastMessage, ToggleChip, type AvatarSize, type ButtonSize, type ButtonVariant, type ComboboxOption, Icon, RowKeys } from "@/components/ui";
+import { Avatar, Button, ButtonLink, CheckRow, CheckChip, Chip, ChipList, CloseIcon, Combobox, ComboboxPanel, EmptyState, ErrorText, Field, FieldLabel, IconButton, Input, MonoLabel, PageHeader, PageSkeleton, Panel, Row, ScrollScene, Section, SectionTitle, Skeleton, Stage, StageHead, Switch, Tabs, Textarea, Timeline, TimelineEntry, ToastMessage, ToggleChip, type AvatarSize, type ButtonSize, type ButtonVariant, type ComboboxOption, Icon, RowKeys } from "@/components/ui";
 import { ModalDemo } from "./modal-demo";
 import { SlotsDemo } from "./slots-demo";
 import { AnswerDemo, ConnectDemo, HoverDemo, LoadingDemo, PaletteDemo, PopDemo, TabsDemo, ToastDemo } from "./motion-demo";
@@ -23,6 +23,7 @@ const swatch: Record<(typeof colors)[number], string> = {
   danger: "bg-danger",
 };
 const typeSizes = [
+  ["title", "text-title"],
   ["display", "text-display"],
   ["3xl", "text-3xl"],
   ["2xl", "text-2xl"],
@@ -360,10 +361,51 @@ export function Sheet({ scheme }: { scheme: "light" | "dark" }) {
 
       <Section title="Page headers">
         <div className="flex flex-col gap-8">
-          <PageHeader title="Teams" action={<Button type="button">Post a team</Button>} />
+          <PageHeader big title="Teams" eyebrow={<MonoLabel as="p" tone="muted">Hackathons · competitions · projects</MonoLabel>} description="Teams for events you're going to come first." action={<Button type="button">Post a team</Button>} />
+          <PageHeader title="Settings" />
           <PageHeader title="Microsoft Imagine Cup 2027" stack eyebrow={<MonoLabel>Competition</MonoLabel>} description="Microsoft" action={<Button type="button" variant="secondary">Official page ↗</Button>} />
           <PageHeader title="Post a team" description="Say what you're building and which roles you still need." ruled className="pb-6" />
         </div>
+      </Section>
+
+      <Section title="Panel">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Panel label="Deadline in">
+            <p className="font-mono text-3xl font-medium">5 days</p>
+            <p className="text-sm text-ink2">Deadline Dec 5</p>
+          </Panel>
+          <Panel>
+            <p className="text-base">No label. One thing at a time, never around a list.</p>
+          </Panel>
+        </div>
+      </Section>
+
+      <Section title="Stacked section">
+        <div>
+          <Section stacked title="Running" count={2}>
+            <p className="text-base">The first in its parent has no rule.</p>
+          </Section>
+          <Section stacked title="Applications" count={1} add={<Button type="button" variant="accent" size="xs">+ Add</Button>}>
+            <p className="text-base">For list pages. Profile, team page and settings keep the label column.</p>
+          </Section>
+        </div>
+      </Section>
+
+      <Section title="Stage">
+        <Stage bleed={false}>
+          <StageHead title="Sample Hack Week" label="Registered" progress={0.6} />
+          <div className="grid gap-4 md:grid-cols-2">
+            <Panel label="Deadline in">
+              <p className="font-mono text-3xl font-medium">5 days</p>
+            </Panel>
+            <Panel label="Checklist · 1 of 2">
+              <div>
+                <CheckRow label="Pick the idea" checked />
+                <CheckRow label="Record the demo" checked={false} />
+              </div>
+            </Panel>
+          </div>
+        </Stage>
       </Section>
 
       <Section title="Modal">
