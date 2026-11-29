@@ -70,6 +70,8 @@ web/src/
                             "Enter your 6-digit code" screen. Every page calls
                             requireAdmin() and renders inside AdminShell; reason-action.tsx is a logged action
                             with its reason field
+      teams/[id]/room/      the team room, a tab on the team page for members only (anyone else gets not-found):
+                            countdown, kickoff card, checklist, pinned links, check-ins; live.tsx refreshes it
       report-link.tsx       the quiet "Report" link at the foot of profiles, teams and events
       feed/                 posts and ideas; on hold, not linked from the nav
       connect-button.tsx, team-list.tsx, global-search.tsx, notifications.tsx
@@ -84,6 +86,7 @@ web/src/
     invites.ts              "People who fill this role": who to suggest inviting for a team's open role
     shared-projects.ts      a team's shared project: columns, "Built with", when it can be recorded
     portfolio.ts            project/experience types, period formatting, safe link/image helpers
+    room.ts                 the team room: checklist templates (translatable), due and frozen rules, which room opens
     teams.ts                team rows, open roles, entries: a team's current event (its soonest upcoming entry,
                             else the one that ended last) and recruitingRoles (none once that event is over)
     opportunities.ts, goals.ts
@@ -99,6 +102,7 @@ web/src/
     story.ts, story-image.tsx  the team share images: wording (English, or Korean for mostly-Hangul teams) and
                             sizing (story.ts), drawing with next/og
     supabase/server.ts      createClient, requireUser, requireMember
+    supabase/client.ts      the browser client, only for listening to realtime changes
     admin.ts                adminAccess() (admin / code / setup / none) and requireAdmin() for /admin and its actions
     reports.ts              report reasons per kind (the same lists as the check in admin.sql)
 web/DESIGN.md               tokens, components, when to use which, how to add one
@@ -113,7 +117,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -161,14 +165,30 @@ Tables:
   applications and invites with a notification. `opportunity_id` is old and unused by the app: events are in `team_entries`; drop it
   once the version using `team_entries` is deployed (`team-entries.sql` header). hidden_at: set only by an admin;
   row level security shows a hidden team only to its owner, members and admins; it can't invite or be deleted
-- `team_entries` — team_id, opportunity_id (one per pair), status (going / registered / submitted / placed),
-  created_at. Anyone reads; only the team's owner enters (live events that haven't ended), changes the status or
+- `team_entries` — id, team_id, opportunity_id (one per pair), deadline, status (going / registered / submitted /
+  placed), created_at. A null opportunity_id is the team's own project (one per team, with its own deadline), read
+  only by the team. Anyone reads the others; only the team's owner enters (live events that haven't ended), changes the status or
   withdraws. Entering notifies accepted members (`team-entries.sql`). 10 a day per owner (`moderation.sql`)
 - `team_applications` — one per person per team, for one role. direction 'application': the person applied and
   the owner accepts or declines; direction 'invite': the owner invited someone open to a team or a connection
   (10 a day), the invited person accepts or declines, and the owner can withdraw it while pending
   (`team-invites.sql`). Either way an accepted row is a member. Anything counting applicants must filter
   direction = 'application'
+- The team room (`team-room.sql`), one per entry, for its members only. `is_entry_member(entry, person)` guards
+  every room policy and answers the API only about yourself or people in a room you're in.
+  - `entry_members` — entry_id, user_id, role, joined_at, left_at. Triggers keep it equal to the owner and accepted
+    members while the entry is going or registered; frozen once submitted, placed or over (a frozen member who leaves
+    the team keeps that room, but not the team's links)
+  - `room_tasks` — title, done, assignee, position, source, template_key, removed. Never deleted. Templates live in
+    `lib/room.ts` and get a row once someone ticks, assigns or removes one
+  - `team_links` — per team; http(s) only. `room_kickoffs` — decider_id, chat_url, next_meeting_at
+  - `checkins` — one per person per entry per day (their own date, `my_today()`): done, next, stuck
+  - `room_activity` — append-only, written only by triggers; ids and titles, never names
+  - Realtime: room_tasks, checkins, room_activity. Supabase sends DELETE events (cascades only) to any subscriber,
+    with the random primary key alone, so these tables need uuid keys and no app-level deletes
+  - `profiles.timezone` — saved from the browser (`set_my_timezone`); deliberately not selectable by anyone
+  - pg_cron, every 15 minutes: `send_deadline_reminders`, `send_checkin_reminders` (from 20:00 local). Local
+    databases keep the jobs switched off (`scripts/db-local.sh`)
 - `awards` — placement, prize_name, event_name (always set; the opportunity's title when linked),
   optional opportunity_id / project_id (own project) / team_id (a team you were on, set by the server
   when it entered the same opportunity), awarded_on (1st of the month), proof_url, description

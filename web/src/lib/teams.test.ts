@@ -53,7 +53,7 @@ describe("memberSummary", () => {
 const day = "2026-11-24";
 const event = (id: string, dates: Partial<Pick<NonNullable<Entry["opportunity"]>, "deadline" | "starts_at" | "ends_at">> = {}) =>
   ({ id, title: id.toUpperCase(), url: "", deadline: null, starts_at: null, ends_at: null, ...dates });
-const entry = (o: Entry["opportunity"], created_at = "2026-01-01"): Entry => ({ status: "going", created_at, opportunity: o });
+const entry = (o: Entry["opportunity"], created_at = "2026-01-01"): Entry => ({ id: o?.id ?? "own", status: "going", created_at, opportunity: o });
 
 describe("currentEntry", () => {
   const past = entry(event("past", { starts_at: "2026-10-01", ends_at: "2026-10-02" }));

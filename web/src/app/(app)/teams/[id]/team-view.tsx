@@ -120,7 +120,7 @@ export type Team = {
 // `sharedProject`: what the team built (lib/shared-projects.ts), shown with `award`, the team's best award.
 // `results`: awards linked to the team, best first, shown next to the event they're for
 // `canRecord`: the owner may record it now (the event has ended, or there is none)
-export function TeamView({ team: t, applications, userId, isGuest, connections, contacts = {}, shareVersion, suggestions = {}, sharedProject = null, award, results = [], canRecord = false, hidden = false, report }: {
+export function TeamView({ team: t, applications, userId, isGuest, connections, contacts = {}, shareVersion, suggestions = {}, sharedProject = null, award, results = [], canRecord = false, hidden = false, report, tabs }: {
   team: Team;
   applications: Application[];
   userId: string;
@@ -137,6 +137,8 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
   hidden?: boolean;
   // "Report this team", for signed-in visitors who aren't its owner (report-link.tsx)
   report?: ReactNode;
+  // The Team and Room tabs, for who may open the room (team-tabs.tsx)
+  tabs?: ReactNode;
 }) {
   const { owner, opportunity } = t;
   const roles = t.roles;
@@ -207,6 +209,7 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
             <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl sm:tracking-tighter">{t.title}</h1>
             {isOwner && <TeamEdit team={t} applications={applications} />}
           </div>
+          {tabs}
           {t.description && <p className="max-w-prose text-base leading-relaxed text-pretty whitespace-pre-wrap">{t.description}</p>}
           {(t.languages.length > 0 || t.work_mode) && (
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink2">
@@ -277,7 +280,7 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
                         {result && <Placement placement={result.placement} className="mt-1" />}
                       </div>
                       {isOwner ? (
-                        <EntryStatusControl teamId={t.id} teamTitle={t.title} event={o} status={e.status} userId={userId} />
+                        <EntryStatusControl entryId={e.id} teamTitle={t.title} event={o} status={e.status} userId={userId} />
                       ) : (
                         <EntryStatusLabel status={e.status} />
                       )}

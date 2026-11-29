@@ -15,10 +15,11 @@ export function EntryStatusLabel({ status }: { status: EntryStatus }) {
 
 // The owner moves the entry along: Going, Registered, Submitted, Placed. While it's going or registered, the official
 // page (where people register) is a click away; once placed, so is adding the award to your profile.
-export function EntryStatusControl({ teamId, teamTitle, event, status, userId }: {
-  teamId: string;
+// `event` is null for the team's own project.
+export function EntryStatusControl({ entryId, teamTitle, event, status, userId }: {
+  entryId: string;
   teamTitle: string;
-  event: { id: string; title: string; url: string };
+  event: { title: string; url: string } | null;
   status: EntryStatus;
   userId: string;
 }) {
@@ -30,7 +31,7 @@ export function EntryStatusControl({ teamId, teamTitle, event, status, userId }:
     const before = value;
     setValue(next);
     startSave(async () => {
-      const result = await setEntryStatus(teamId, event.id, next);
+      const result = await setEntryStatus(entryId, next);
       if (result.error) setValue(before);
       setError(result.error ?? "");
     });
@@ -40,9 +41,9 @@ export function EntryStatusControl({ teamId, teamTitle, event, status, userId }:
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className={`w-40 ${saving ? "opacity-60" : ""}`}>
-          <Combobox label={`Status of ${teamTitle} for ${event.title}`} placeholder="Status" value={value} onChange={change} options={options} small />
+          <Combobox label={`Status of ${teamTitle} for ${event?.title ?? "its own project"}`} placeholder="Status" value={value} onChange={change} options={options} small />
         </div>
-        {(value === "going" || value === "registered") && event.url && (
+        {(value === "going" || value === "registered") && event?.url && (
           <a href={event.url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-accent hover:underline">Official registration page ↗</a>
         )}
         {value === "placed" && (
