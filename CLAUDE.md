@@ -242,7 +242,7 @@ Privacy details that are easy to break:
 
 ## Auth
 - Signed-out visitors browse read-only with no account: they use the `anon` role, which the
-  read policies include (`public-read.sql`) and no write policy does. `requireUser()` returns
+  read policies include (`public-read.sql`) and no write policy does, except sending feedback (`feedback.sql`). `requireUser()` returns
   them with `isGuest: true` and a `userId` that matches no row; server actions use
   `requireMember()`. Old anonymous guest sessions are treated the same, and the restrictive
   "Guests can't ..." policies still block them. Nothing creates anonymous users any more.

@@ -55,7 +55,7 @@ function FeedbackForm() {
         <FieldError field="type" />
       </div>
       <div data-missing="Write a message.">
-        <Field id="feedback-message" label="Message" hint="This page's address and your browser are sent with it.">
+        <Field id="feedback-message" label="Message" hint="This page's address, your browser and, if you're signed in, your account are sent with it.">
           <Textarea id="feedback-message" name="message" required maxLength={FEEDBACK_MAX} rows={5} value={message} onChange={(e) => setMessage(e.target.value)} />
           <FieldError field="message" />
         </Field>
