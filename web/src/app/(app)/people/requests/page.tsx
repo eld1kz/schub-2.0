@@ -2,10 +2,11 @@ import { Inbox, UserPlus } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { respond, withdrawRequest } from "@/app/actions";
 import { awardedIds } from "@/lib/awards";
+import { isShown } from "@/lib/connections";
 import { PersonRow } from "../person-row";
 import { AnswerButtons, SubmitButton, ButtonLink, EmptyState } from "@/components/ui";
 
-type Person = { name: string; headline: string; avatar_url: string; open_to_collaborate: boolean } | null;
+type Person = { name: string; headline: string; avatar_url: string; open_to_collaborate: boolean; hidden_at: string | null } | null;
 type Request = { id: string; sender_id: string; receiver_id: string; created_at: string; sender: Person; receiver: Person };
 
 export const instant = false;
@@ -26,12 +27,13 @@ export default async function RequestsPage() {
   const [{ data }, awarded] = await Promise.all([
     supabase
       .from("connections")
-      .select("id, sender_id, receiver_id, created_at, sender:profiles!sender_id(name, headline, avatar_url, open_to_collaborate), receiver:profiles!receiver_id(name, headline, avatar_url, open_to_collaborate)")
+      .select("id, sender_id, receiver_id, created_at, sender:profiles!sender_id(name, headline, avatar_url, open_to_collaborate, hidden_at), receiver:profiles!receiver_id(name, headline, avatar_url, open_to_collaborate, hidden_at)")
       .eq("status", "pending")
       .order("created_at", { ascending: false }),
     awardedIds(supabase),
   ]);
-  const pending = (data ?? []) as unknown as Request[];
+  // People an admin hid are left out
+  const pending = ((data ?? []) as unknown as Request[]).filter((c) => isShown(c.sender_id === userId ? c.receiver : c.sender));
   const received = pending.filter((c) => c.receiver_id === userId);
   const sentByMe = pending.filter((c) => c.sender_id === userId);
 

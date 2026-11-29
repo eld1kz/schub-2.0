@@ -121,7 +121,10 @@ describe("admin actions, with the code entered", () => {
     await logged("admin_restore", { kind: "team", target: teamId(5), reason: "" });
 
     const restored = await logged("admin_restore", { kind: "event", target: opportunityId(6), reason: "Checked, it's real" });
-    expect(restored.details).toEqual({ before: "hidden", after: "live" });
+    // Restoring dismisses the three open reports (moderation.sql)
+    expect(restored.details).toEqual({ before: "hidden", after: "live", reports: expect.any(Array) });
+    expect(restored.details.reports).toHaveLength(3);
+    expect((await service.from("reports").select("status").eq("target_id", opportunityId(6))).data).toEqual(Array(3).fill({ status: "dismissed" }));
     await logged("admin_hide", { kind: "event", target: opportunityId(6), reason: "Spam" });
     expect((await service.from("opportunities").select("status").eq("id", opportunityId(6)).single()).data).toEqual({ status: "hidden" });
   });
@@ -342,15 +345,11 @@ describe("suspended members", () => {
     );
   });
 
-  it("can't upload, replace or delete files, or delete their account", async () => {
+  // Deleting them, and the account, they can (rejoin-block.sql; security.test.ts)
+  it("can't upload or replace files", async () => {
     const path = `${me}/suspended-${Date.now()}.png`;
     expectRefused(await suspended.storage.from("media").upload(path, new Blob(["x"], { type: "image/png" }), { contentType: "image/png" }));
     expect((await service.storage.from("media").list(me)).data?.some((f) => path.endsWith(f.name))).toBe(false);
-    const { data } = await suspended.rpc("my_account_deletion_blocker");
-    expect(data).toContain("suspended");
-    await expectNoChange(["profiles"], async () => {
-      expectRefused(await suspended.rpc("delete_my_account"));
-    });
   });
 
   it("can write again once unsuspended", async () => {
@@ -364,13 +363,20 @@ describe("suspended members", () => {
 });
 
 describe("visits", () => {
-  it("anyone can count a story or link visit; nobody reads the counts through the API", async () => {
+  it("only a caller with the app's secret counts a story or link visit; nobody reads the counts through the API", async () => {
     const today = async (ref: string) =>
       Number((await service.from("visits").select("count").eq("ref", ref).eq("day", new Date().toISOString().slice(0, 10)).maybeSingle()).data?.count ?? 0);
     const before = await today("story");
-    expect((await signedOut().rpc("count_visit", { source: "story" })).error).toBeNull();
-    expect((await userA.rpc("count_visit", { source: "story" })).error).toBeNull();
-    await signedOut().rpc("count_visit", { source: "elsewhere" });
+    // The seeded secret (supabase/seed.local.sql)
+    const secret = "local-visit-secret";
+    expect((await signedOut().rpc("count_visit", { source: "story", secret })).error).toBeNull();
+    expect((await userA.rpc("count_visit", { source: "story", secret })).error).toBeNull();
+    await signedOut().rpc("count_visit", { source: "elsewhere", secret });
+    for (const client of [signedOut(), userA, admin]) {
+      expectRefused(await client.rpc("count_visit", { source: "story", secret: "not-the-secret" }));
+      expect((await client.rpc("count_visit", { source: "story" })).error).not.toBeNull();
+      expect((await client.from("app_secrets").select("*")).data ?? []).toEqual([]);
+    }
     expect(await today("story")).toBe(before + 2);
     expect((await service.from("visits").select("ref").eq("ref", "elsewhere")).data).toEqual([]);
     for (const client of [signedOut(), userA, admin]) expect((await client.from("visits").select("*")).data ?? []).toEqual([]);

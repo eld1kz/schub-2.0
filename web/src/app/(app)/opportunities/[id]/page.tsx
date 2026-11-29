@@ -55,8 +55,8 @@ export default async function OpportunityPage(props: PageProps<"/opportunities/[
       statusWith={statusWith}
       connections={accepted}
       myReport={myReport.data?.reason ?? null}
-      // Admins hide events from /admin instead, which is logged
-      canDelete={o.submitted_by === userId}
+      // Admins hide events from /admin instead, which is logged; a hidden or removed one stays (supabase/moderation.sql)
+      canDelete={o.submitted_by === userId && o.status === "live"}
       // After the event, teams that only said they were going drop off the list
       teams={over ? teams.filter((t) => statusOf(t.id) !== "going") : teams}
       myEntry={myEntry}

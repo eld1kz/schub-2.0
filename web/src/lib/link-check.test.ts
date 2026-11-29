@@ -129,9 +129,29 @@ describe("fetchPage", () => {
   });
 });
 
-// KNOWN ISSUE: older and tunnelling IPv6 forms count as public. Hosts without those routes can't reach them.
-it.fails("KNOWN ISSUE: IPv6 forms that carry a private IPv4 address aren't public", () => {
-  for (const address of ["2002:7f00:1::", "2002:a9fe:a9fe::", "::7f00:1", "::ffff:0:127.0.0.1", "fec0::1"]) {
+it("IPv6 forms that carry a private IPv4 address aren't public", () => {
+  for (const address of ["2002:7f00:1::", "2002:a9fe:a9fe::", "2001::1", "2001:0:4136:e378::1", "::7f00:1", "::ffff:0:127.0.0.1", "fec0::1", "64:ff9b::7f00:1"]) {
     expect(isPublicAddress(address), address).toBe(false);
   }
+  expect(isPublicAddress("2001:4860:4860::8888")).toBe(true);
+});
+
+describe("the overall time limit", () => {
+  // Never answers: what a page that trickles in looks like to the caller
+  const never = () => new Promise<never>(() => {});
+
+  it("gives up on a page that doesn't finish", async () => {
+    expect(await fetchPage("https://public.example/", never, 50)).toBeNull();
+    expect(await linkWorks("https://public.example/", never, 50)).toBe(false);
+  });
+
+  it("covers the redirects together, not each one", async () => {
+    let hops = 0;
+    const slow = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      return { status: 302, location: `https://public.example/${++hops}` };
+    };
+    expect(await linkWorks("https://public.example/", slow, 100)).toBe(false);
+    expect(hops).toBeLessThan(4);
+  });
 });

@@ -38,7 +38,7 @@ async function NavWithCounts() {
   const { supabase, userId, isGuest } = await requireUser();
   if (isGuest) return <Header account={<SignInButton label="Sign in" />} />;
   const [requests, teamsCount, me, notifications, unread, access] = await Promise.all([
-    supabase.from("connections").select("id", { count: "exact", head: true }).eq("receiver_id", userId).eq("status", "pending"),
+    supabase.from("connections").select("id, sender:profiles!sender_id!inner(id)", { count: "exact", head: true }).eq("receiver_id", userId).eq("status", "pending").is("sender.hidden_at", null),
     // Applications to your teams and invitations to you (lib/teams.ts)
     teamsWaiting(supabase, userId),
     supabase.from("profiles").select("name, avatar_url").eq("id", userId).maybeSingle(),

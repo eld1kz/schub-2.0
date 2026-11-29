@@ -91,6 +91,7 @@ export default async function TeamPage(props: PageProps<"/teams/[id]">) {
       award={award}
       results={((awards.data ?? []) as unknown as Award[]).sort(byRank)}
       canRecord={canRecord}
+      hidden={Boolean(team.data.hidden_at)}
       report={!isGuest && t.owner_id !== userId && <ReportLink kind="team" targetId={id} myReport={myReport.data?.reason ?? null} />}
     />
   );
@@ -105,7 +106,7 @@ async function inviteCandidates(supabase: Awaited<ReturnType<typeof requireUser>
   const columns = "id, name, headline, avatar_url, skills, languages, wanted_roles, open_to_collaborate";
   const [open, connected] = await Promise.all([
     supabase.from("profiles").select(columns).eq("open_to_collaborate", true).neq("name", "").is("hidden_at", null).order("updated_at", { ascending: false }).limit(candidatePool),
-    connections.size > 0 ? supabase.from("profiles").select(columns).in("id", [...connections]) : { data: [] },
+    connections.size > 0 ? supabase.from("profiles").select(columns).in("id", [...connections]).is("hidden_at", null) : { data: [] },
   ]);
   const people = new Map([...(open.data ?? []), ...(connected.data ?? [])].map((p) => [p.id, p as Candidate]));
   const excluded = new Set([team.owner_id, ...applications.map((a) => a.user_id)]);
