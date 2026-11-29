@@ -210,7 +210,7 @@ Tables:
   are public. Changing an award's placement, prize, event or date sets confirmed teammates back to
   pending and notifies them (trigger in `awards.sql`).
 - `team_projects` — what a team built (one per team): title, pitch, image_url, url, repo_url, result. The owner
-  records it once one of the team's events has ended (or any time without one) and edits it.
+  records it once one of the team's events has ended or an entry is submitted or placed (or any time without an event) and edits it.
 - `team_project_members` — project_id, user_id, status (pending / confirmed / declined), hidden. Written only by
   triggers (`shared-projects.sql`): the owner is confirmed, every accepted member is asked; changing the title or
   result sets confirmed members back to pending. Members answer and hide it from their own profile. Confirmed rows
