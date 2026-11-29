@@ -10,7 +10,7 @@ import { myConnections } from "@/lib/connections";
 import { TeamList } from "../../../team-list";
 import { TeamRowSlots } from "../../../team-row-slots";
 import { toSlots } from "../../../to-slots";
-import { Row, AnswerButtons, SubmitButton, ButtonLink, EmptyState } from "@/components/ui";
+import { Row, AnswerButtons, SubmitButton, ButtonLink, EmptyState, Section } from "@/components/ui";
 
 export const instant = false;
 
@@ -26,14 +26,6 @@ type MyApplication = {
 };
 
 const declinedFor = 14 * 24 * 60 * 60 * 1000;
-
-function Heading({ title, count }: { title: string; count: number }) {
-  return (
-    <h2 className="mb-4 text-base font-semibold">
-      {title} <span className="font-normal text-muted">{count}</span>
-    </h2>
-  );
-}
 
 // One of your teams or applications: the team, a line about you on it, and an action on the right
 function TeamRow({ teamId, title, children, action, slots }: { teamId: string; title: string; children: ReactNode; action?: ReactNode; slots?: ReactNode }) {
@@ -90,10 +82,9 @@ export default async function YourTeamsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div>
       {invitations.length > 0 && (
-        <section>
-          <Heading title="Invitations" count={invitations.length} />
+        <Section stacked title="Invitations" count={invitations.length}>
           {invitations.map((a) => (
             <TeamRow
               key={a.id}
@@ -112,30 +103,27 @@ export default async function YourTeamsPage() {
               <span className="text-foreground">{a.role}</span> · Invited by {a.team?.owner?.name || "Unnamed"}
             </TeamRow>
           ))}
-        </section>
+        </Section>
       )}
 
       {running.length > 0 && (
-        <section>
-          <Heading title="Running" count={running.length} />
+        <Section stacked title="Running" count={running.length}>
           <TeamList teams={running} userId={userId} awarded={awarded} connections={connections} share empty="" />
-        </section>
+        </Section>
       )}
 
       {memberOf.length > 0 && (
-        <section>
-          <Heading title="Member of" count={memberOf.length} />
+        <Section stacked title="Member of" count={memberOf.length}>
           {memberOf.map((a) => (
             <TeamRow key={a.id} teamId={a.team_id} slots={slots(a.team)} title={a.team?.title ?? ""}>
               <span className="text-foreground">{a.role}</span> · Started by {a.team?.owner?.name || "Unnamed"}
             </TeamRow>
           ))}
-        </section>
+        </Section>
       )}
 
       {pendingOrDeclined.length > 0 && (
-        <section>
-          <Heading title="Applications" count={pendingOrDeclined.length} />
+        <Section stacked title="Applications" count={pendingOrDeclined.length}>
           {pendingOrDeclined.map((a) => (
             <TeamRow
               key={a.id}
@@ -150,7 +138,7 @@ export default async function YourTeamsPage() {
               {a.status === "pending" ? <span className="font-medium text-accent">Pending</span> : <span className="text-muted">Declined</span>}
             </TeamRow>
           ))}
-        </section>
+        </Section>
       )}
     </div>
   );

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/supabase/server";
 import { teamsWaiting } from "@/lib/teams";
 import { TeamsTabs } from "./teams-tabs";
-import { ButtonLink, PageHeader } from "@/components/ui";
+import { ButtonLink, MonoLabel, PageHeader } from "@/components/ui";
 
 // Applicants and invitations waiting on you, for the Your teams tab
 async function TabsWithCount() {
@@ -16,8 +16,10 @@ export default function TeamsLayout({ children }: LayoutProps<"/teams">) {
   return (
     <div>
       <PageHeader
+        big
         title="Teams"
-        className="pb-4 sm:pb-6"
+        eyebrow={<MonoLabel as="p" tone="muted">Hackathons · competitions · projects</MonoLabel>}
+        className="pb-6 sm:pb-12"
         action={
           <>
             <ButtonLink href="/teams/new" showFrom="sm">Post a team</ButtonLink>
@@ -28,7 +30,7 @@ export default function TeamsLayout({ children }: LayoutProps<"/teams">) {
       <Suspense fallback={<TeamsTabs toReview={0} />}>
         <TabsWithCount />
       </Suspense>
-      <div className="pt-6 sm:pt-8">{children}</div>
+      <div className="animate-enter enter-delay-1 pt-6 sm:pt-8">{children}</div>
     </div>
   );
 }
