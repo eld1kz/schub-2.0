@@ -714,14 +714,16 @@ export async function createTeam(formData: FormData) {
     .select("id")
     .single();
   if (error || !data) return fail(error?.code === "23514" ? "The name should be 3 to 120 characters." : "Couldn't post the team. Try again.");
-  // The event it's for becomes its first entry (supabase/team-entries.sql)
+  // The event it's for becomes its first entry (supabase/team-entries.sql). A team still choosing its idea with no
+  // event starts its own project instead, so its room and ideas are there at once (supabase/team-ideas.sql).
   const opportunityId = text("opportunity_id");
-  if (opportunityId) {
-    const { error: entryError } = await supabase.from("team_entries").insert({ team_id: data.id, opportunity_id: opportunityId });
+  if (opportunityId || ideaOpen) {
+    const { error: entryError } = await supabase.from("team_entries").insert({ team_id: data.id, opportunity_id: opportunityId || null });
     if (entryError) {
       await supabase.from("teams").delete().eq("id", data.id);
       // The daily cap (supabase/moderation.sql)
-      return fail(entryError.message.includes("a day") ? entryError.message : "That event isn't taking teams any more. Pick another one.");
+      if (entryError.message.includes("a day")) return fail(entryError.message);
+      return fail(opportunityId ? "That event isn't taking teams any more. Pick another one." : "Couldn't post the team. Try again.");
     }
   }
   revalidatePath("/", "layout");
