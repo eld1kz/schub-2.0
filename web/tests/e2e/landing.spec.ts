@@ -3,7 +3,7 @@ import { signInAs } from "./auth";
 
 test("signed-out visitors get the landing page with live data", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Find teammates for hackathons and projects." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Find your team." })).toBeVisible();
   // Sign-in options in the hero and again at the end; AUTH_PROVIDERS in .env.test.local turns on Google, GitHub and email
   await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Continue with GitHub" })).toHaveCount(2);
@@ -11,11 +11,12 @@ test("signed-out visitors get the landing page with live data", async ({ page })
   await expect(page.getByRole("button", { name: "Continue with Kakao" })).toHaveCount(0);
   const main = page.getByRole("main");
 
-  // The hero preview: sample data, labelled as such, and not interactive
-  const preview = main.locator("figure");
-  for (const role of ["iOS developer", "Designer"]) await expect(preview.getByRole("listitem").filter({ hasText: `${role}, open` })).toBeVisible();
+  // The hero's preview and the Find scene: sample data, labelled as such, and not interactive
+  const preview = main.locator("figure").first();
+  for (const role of ["Designer", "Backend"]) await expect(preview.getByRole("listitem").filter({ hasText: `${role}, open` })).toBeVisible();
   await expect(preview).toContainText("Confirmed by teammates");
   await expect(preview).toContainText("Preview with sample data, not real people");
+  await expect(main.getByRole("region", { name: "Find" })).toContainText("Sample data, not real people");
   await expect(main.locator("[data-sample]").first()).toBeVisible();
   await expect(main.locator("[data-sample]:not([inert])")).toHaveCount(0);
 

@@ -40,12 +40,13 @@ const providers: Record<OAuthProvider, { name: string; icon: ReactNode }> = {
 // Every sign-in option, on /login and on the landing page. Only methods listed in AUTH_PROVIDERS show.
 // `next` is where people land after signing in; `error` says the last attempt failed.
 // The method this browser signed in with last (a cookie set by /auth/callback) goes first, marked "Last used".
-export async function SignInOptions({ next = "/", error = false }: { next?: string; error?: boolean }) {
+// `row`: the provider buttons side by side from sm up (the landing hero).
+export async function SignInOptions({ next = "/", error = false, row = false }: { next?: string; error?: boolean; row?: boolean }) {
   const { lastUsed, ordered } = lastUsedFirst(enabledMethods(), (await cookies()).get(LAST_METHOD_COOKIE)?.value);
   const oauth = ordered.filter((m) => m !== "email");
   const email = ordered.includes("email");
 
-  const buttons = oauth.map((p) => (
+  const forms = oauth.map((p) => (
     <form key={p} action={signIn.bind(null, p, next)}>
       {/* The label takes its room at the right and the rest centers beside it, so they never overlap on narrow phones */}
       <SubmitButton variant="secondary" size="lg" className="w-full">
@@ -57,6 +58,7 @@ export async function SignInOptions({ next = "/", error = false }: { next?: stri
       </SubmitButton>
     </form>
   ));
+  const buttons = row ? <div className="flex flex-col gap-3 sm:flex-row sm:*:flex-1">{forms}</div> : forms;
   const divider = oauth.length > 0 && email && (
     <div className="flex items-center gap-3 text-meta text-muted">
       <span aria-hidden className="h-px flex-1 bg-border" />
@@ -67,7 +69,7 @@ export async function SignInOptions({ next = "/", error = false }: { next?: stri
   const form = email && <EmailSignIn action={sendSignInLink.bind(null, next)} lastUsed={lastUsed === "email"} />;
 
   return (
-    <div className="flex w-full max-w-narrow flex-col gap-3">
+    <div className={`flex w-full flex-col gap-3 ${row ? "max-w-form" : "max-w-narrow"}`}>
       {error && (
         <ErrorText size="sm">Sign-in didn&apos;t work. Try again or use another option.</ErrorText>
       )}

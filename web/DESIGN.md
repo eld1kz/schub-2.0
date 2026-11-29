@@ -46,6 +46,8 @@ those from `xl` up.
 
 | Class | Size | Use |
 |---|---|---|
+| `text-hero` | 60 to 168px, with the screen | The landing page's headline |
+| `text-headline` | 36 to 88px, with the screen | A landing story scene's title |
 | `text-display` | 56px | The landing page's heading |
 | `text-3xl` | 36px | Page titles from sm up |
 | `text-2xl` | 28px | Page titles on phones |
@@ -111,7 +113,6 @@ Grid columns are named in `globals.css` instead of written in brackets:
 | `grid-cols-fill-auto` | rest, auto | Text, then something at its own width |
 | `grid-cols-fill-short` | rest, 7rem | A field and a short one (a year) |
 | `grid-cols-sidebar` | rest, 296px | Profile: main column and side column |
-| `grid-cols-hero`, `-hero-wide` | rest, 520 / 580px | The landing page's hero |
 | `grid-cols-opportunity` | five columns | The opportunity list from lg up |
 | `grid-cols-share` | 220px, rest | The share dialog |
 
@@ -131,6 +132,7 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | `motion-popover` | The `Combobox` popup |
 | `motion-menu` | A `<details>` dropdown |
 | `motion-in` | A list that appears under a field |
+| `scene-*` | What moves inside a `ScrollScene`, and on which scroll step |
 | `motion-toast` | The toast |
 | `skeleton`, `animate-pop`, `animate-spin` | Loading blocks, counts, spinners |
 
@@ -144,6 +146,7 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | `Row` | One item of a ruled list: a team, a person, an application. `media` (avatar column), `actions` (right side), `stack` (actions under the content on phones), `center`, `flush` (no space above the first), `spacious`, `href` (the whole row links there, no rules, an accent highlight with a bar that follows the pointer or the keyboard, and an Enter hint from sm up. Mark the title link `data-row-main`; `linkedRowClass` and `RowMark` for rows drawn by hand) |
 | `CheckRow` | A checklist line: checkbox and label, struck through once ticked, with an assignee or a button beside it |
 | `Timeline`, `TimelineEntry` | Experience: a line with a dot per entry, `current` fills the dot |
+| `ScrollScene` | A landing story scene: pinned to the screen while scrolling plays it |
 | `EmptyState` | Nothing to show: a Lucide `icon`, one sentence and one `action`, between two rules. Never just gray text |
 | `SubmitButton` | The submit button of a server action's form: a spinner while it's sent, at the same width. Never a bare `<button>` there |
 | `ActionButton`, `AnswerButtons`, `useOptimisticAction` | Connect, Invite, Accept and Decline: a check at once, then the new state; on failure the button returns with the reason |

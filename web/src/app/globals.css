@@ -61,13 +61,15 @@
   --shadow-frame: 0 10px 15px -3px var(--frame-shadow), 0 4px 6px -4px var(--frame-shadow);
   /* Something floating over the page: a tight shadow and a wide faint one */
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.1);
-  --font-sans: var(--font-instrument-sans);
-  --font-mono: var(--font-plex-mono);
+  /* By family name, so both Noto fonts come before Instrument Sans's stand-in (Arial), which has Cyrillic too */
+  --font-sans: "Instrument Sans", "Noto Sans", "Noto Sans KR", "Instrument Sans Fallback", sans-serif;
+  --font-mono: var(--font-plex-mono), var(--font-noto-sans-kr), monospace;
 }
 
 /* The fixed scales (DESIGN.md). Anything not listed here doesn't exist: Tailwind's own sizes are cleared. */
 @theme {
-  /* Type: 8 sizes and a display size for the landing page. Line height and letter spacing come with each. */
+  /* Type: 8 sizes and a display size, plus two that grow with the screen for the landing page. Line height and
+     letter spacing come with each. */
   --text-*: initial;
   --text-xs: 12px;
   --text-xs--line-height: calc(16 / 12);
@@ -92,6 +94,12 @@
   --text-display: 56px;
   --text-display--line-height: 1.1;
   --text-display--letter-spacing: -0.03em;
+  --text-headline: clamp(36px, 6vw, 88px);
+  --text-headline--line-height: 1;
+  --text-headline--letter-spacing: -0.045em;
+  --text-hero: clamp(60px, 11.5vw, 168px);
+  --text-hero--line-height: 0.95;
+  --text-hero--letter-spacing: -0.05em;
 
   --leading-*: initial;
   --leading-tight: 1.1;
@@ -195,13 +203,6 @@
 @utility grid-cols-sidebar {
   /* A page's main column and a 296px side column */
   grid-template-columns: minmax(0, 1fr) 296px;
-}
-@utility grid-cols-hero {
-  /* The landing page's words and its sample previews */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
-}
-@utility grid-cols-hero-wide {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 580px);
 }
 @utility grid-cols-opportunity {
   /* The opportunity list's columns: type, event, dates, place, people */
@@ -351,6 +352,82 @@ body {
     transition-duration: 120ms;
     transition-timing-function: ease-in;
   }
+}
+
+/* The landing hero: the Russian and Korean lines take turns, and the side cards drift */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-cycle {
+    animation: hero-cycle 8s ease-in-out -1s infinite both;
+  }
+  .hero-cycle-second {
+    animation-delay: 3s;
+  }
+  .hero-float {
+    animation: hero-float 9s ease-in-out infinite;
+  }
+}
+@keyframes hero-cycle {
+  0% { opacity: 0; translate: 0 8px; }
+  8%, 45% { opacity: 1; translate: 0 0; }
+  53%, 100% { opacity: 0; translate: 0 -8px; }
+}
+@keyframes hero-float {
+  50% { translate: 0 -8px; }
+}
+
+/* Pinned scroll scenes (ui/ScrollScene): the track is tall, the scene sticks to the screen, and how far you are
+   through the track plays its parts. Outside these conditions everything shows its finished state. Longhands, so the
+   build can't fold the timeline into the `animation` shorthand, which would reset it. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-height: 520px) {
+    .scene-track {
+      height: 260vh;
+      view-timeline-name: --scene;
+    }
+    .scene-pin {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+    }
+    .scene-arrive,
+    .scene-appear,
+    .scene-leave,
+    .scene-fill {
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --scene;
+    }
+    .scene-arrive { animation-name: scene-arrive; }
+    .scene-appear { animation-name: scene-appear; }
+    .scene-leave { animation-name: scene-leave; }
+    .scene-fill { animation-name: scene-fill; }
+    /* `contain` runs from the moment the scene pins to the moment it lets go */
+    .scene-step-1 { animation-range: contain 8% contain 32%; }
+    .scene-step-2 { animation-range: contain 40% contain 64%; }
+    .scene-step-3 { animation-range: contain 70% contain 84%; }
+    .scene-step-all { animation-range: contain 0% contain 90%; }
+  }
+}
+.scene-from-left { --scene-from: -80px; }
+.scene-from-right { --scene-from: 80px; }
+@keyframes scene-arrive {
+  from { opacity: 0; translate: var(--scene-from, 0) 90px; }
+  30% { opacity: 1; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes scene-appear {
+  from { opacity: 0; translate: 0 24px; }
+  to { opacity: 1; translate: 0 0; }
+}
+/* An open seat's outline, gone once someone's in it */
+@keyframes scene-leave {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes scene-fill {
+  from { scale: 0.04 1; }
+  to { scale: 1 1; }
 }
 
 /* Reduced motion: every change is immediate and nothing moves */
