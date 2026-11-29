@@ -392,7 +392,9 @@ body {
     .scene-arrive,
     .scene-appear,
     .scene-leave,
-    .scene-fill {
+    .scene-fill,
+    .scene-land,
+    .scene-tick {
       animation-duration: auto;
       animation-timing-function: linear;
       animation-fill-mode: both;
@@ -402,6 +404,8 @@ body {
     .scene-appear { animation-name: scene-appear; }
     .scene-leave { animation-name: scene-leave; }
     .scene-fill { animation-name: scene-fill; }
+    .scene-land { animation-name: scene-land; }
+    .scene-tick { animation-name: scene-tick; }
     /* `contain` runs from the moment the scene pins to the moment it lets go */
     .scene-step-1 { animation-range: contain 8% contain 32%; }
     .scene-step-2 { animation-range: contain 40% contain 64%; }
@@ -424,6 +428,14 @@ body {
 @keyframes scene-leave {
   0%, 70% { opacity: 1; }
   100% { opacity: 0; }
+}
+@keyframes scene-land {
+  from { opacity: 0; scale: 1.4; translate: 0 -56px; }
+  to { opacity: 1; scale: 1; translate: 0 0; }
+}
+@keyframes scene-tick {
+  from { opacity: 0; scale: 0.4; }
+  to { opacity: 1; scale: 1; }
 }
 @keyframes scene-fill {
   from { scale: 0.04 1; }

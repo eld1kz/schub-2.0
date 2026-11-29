@@ -10,7 +10,7 @@ import { OpportunityHeader, OpportunityRow, type OpportunityRowData } from "./(a
 import { TeamList } from "./(app)/team-list";
 import { EventActions } from "./(app)/opportunities/event-actions";
 import { BuildingPreview, ConfirmedMark, EventMark, LookingPreview, MatchMark } from "./landing-samples";
-import { LandingFind } from "./landing-find";
+import { LandingBuild, LandingFind, LandingProve, LandingYourTurn } from "./landing-story";
 import { LandingHero } from "./landing-hero";
 import { PublicHeader } from "./public-header";
 import { SignInOptions } from "./sign-in-options";
@@ -95,7 +95,10 @@ export default async function Home(props: PageProps<"/">) {
         {/* The story is told in the dark, whatever the visitor's theme */}
         <div className="scheme-only-dark bg-background text-foreground">
           <LandingFind />
+          <LandingBuild />
+          <LandingProve />
         </div>
+        <LandingYourTurn signIn={<SignInOptions row />} />
         <div className="mx-auto max-w-page px-4 sm:px-6">
           <Part title="How it works">
             <div className="grid gap-12 md:grid-cols-2 md:gap-8 lg:gap-16">
@@ -146,14 +149,6 @@ export default async function Home(props: PageProps<"/">) {
               ))}
             </dl>
           </Part>
-
-          <section className="flex flex-col gap-6 border-t border-line2 py-12 sm:py-16 lg:flex-row lg:items-start lg:justify-between lg:gap-16">
-            <div className="flex max-w-form flex-col gap-2">
-              <h2 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">Find your team for the next one.</h2>
-              <p className="text-base leading-normal text-ink2">Sign in to post a team, ask to join one, and meet people whose skills complement yours.</p>
-            </div>
-            <SignInOptions />
-          </section>
         </div>
       </main>
       <footer className="border-t border-border">

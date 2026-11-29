@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // A scene that stays pinned to the screen while scrolling drives it (DESIGN.md). Inside it, mark what moves with
-// `scene-arrive`, `scene-appear`, `scene-leave` or `scene-fill`, and when with `scene-step-1` to `-3` or
+// `scene-arrive`, `scene-appear`, `scene-leave`, `scene-fill`, `scene-land` or `scene-tick`, and when with `scene-step-1` to `-3` or
 // `scene-step-all` (globals.css). CSS only. Without scroll-driven animations, with reduced motion or on a very short
 // screen, it's an ordinary section showing the finished state.
 export function ScrollScene({ label, children }: { label: string; children: ReactNode }) {
