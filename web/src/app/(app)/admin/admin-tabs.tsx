@@ -6,6 +6,7 @@ import { Tabs } from "@/components/ui";
 const tabs = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/feedback", label: "Feedback" },
   { href: "/admin/imports", label: "Imports" },
   { href: "/admin/people", label: "People" },
   { href: "/admin/events", label: "Events" },

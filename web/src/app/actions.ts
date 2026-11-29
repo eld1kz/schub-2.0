@@ -23,6 +23,7 @@ import { localPath } from "@/lib/redirect";
 import { SHARED_PROJECT_PITCH_MAX, SHARED_PROJECT_RESULT_MAX, SHARED_PROJECT_TITLE_MAX } from "@/lib/shared-projects";
 import { ADMIN_REASON_MAX, REPORT_NOTE_MAX, REPORT_REASONS, isReportKind, targetPath, type ReportKind } from "@/lib/reports";
 import { adminAccess, requireAdmin } from "@/lib/admin";
+import { FEEDBACK_MAX, isFeedbackType } from "@/lib/feedback";
 
 // Where a provider or an email link sends people back to: /auth/callback, then `next`
 async function callbackUrl(next: string) {
@@ -661,6 +662,30 @@ export async function report(kind: ReportKind, targetId: string, _prev: SaveResu
   return {};
 }
 
+// The "Feedback" button, signed in or not. The database notes who sent it and allows 10 a day per person or browser
+// (supabase/feedback.sql); the browser is known by a random cookie set here.
+export async function sendFeedback(_prev: SaveResult, formData: FormData): Promise<SaveResult & { sent?: boolean }> {
+  const { supabase } = await requireUser();
+  const type = field(formData, "type");
+  const message = field(formData, "message");
+  if (!isFeedbackType(type)) return { error: "Pick a type.", field: "type" };
+  if (!message || message.length > FEEDBACK_MAX) return { error: `Write up to ${FEEDBACK_MAX} characters.`, field: "message" };
+  const jar = await cookies();
+  const known = jar.get("feedback_browser")?.value ?? "";
+  const browserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(known) ? known : crypto.randomUUID();
+  if (browserId !== known) jar.set("feedback_browser", browserId, { maxAge: 60 * 60 * 24 * 365, sameSite: "lax", path: "/", httpOnly: true, secure: process.env.NODE_ENV === "production" });
+  // No select: only admins can read it back
+  const { error } = await supabase.from("feedback").insert({
+    type,
+    message,
+    page_url: field(formData, "page_url").slice(0, 2000),
+    browser: ((await headers()).get("user-agent") ?? "").slice(0, 500),
+    browser_id: browserId,
+  });
+  if (error) return { error: error.message.includes("messages a day") ? "You've reached today's feedback limit." : "Couldn't send it. Try again." };
+  return { sent: true };
+}
+
 // Joins, or updates your note when you've already joined
 export async function lookForTeam(opportunityId: string, formData: FormData): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
@@ -1239,6 +1264,10 @@ export async function adminDismiss(reportId: string, _prev: SaveResult, formData
   const { reason, error, field } = reasonOf(formData, true);
   if (error) return { error, field };
   return adminCall("admin_dismiss", { report: reportId, reason });
+}
+
+export async function adminFeedbackDone(feedbackId: string) {
+  await adminCall("admin_feedback_done", { item: feedbackId });
 }
 
 export async function adminSetFeatured(eventId: string, featured: boolean) {

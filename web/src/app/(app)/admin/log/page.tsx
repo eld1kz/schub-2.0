@@ -7,9 +7,9 @@ import { EmptyState, MonoLabel, SectionTitle } from "@/components/ui";
 
 export const instant = false;
 
-type Entry = { id: number; admin_id: string; action: string; target_type: "person" | "team" | "event"; target_id: string; reason: string; details: Record<string, unknown>; created_at: string };
+type Entry = { id: number; admin_id: string; action: string; target_type: "person" | "team" | "event" | "feedback"; target_id: string; reason: string; details: Record<string, unknown>; created_at: string };
 
-const actions = ["hide", "restore", "suspend", "unsuspend", "dismiss", "feature", "unfeature", "edit"];
+const actions = ["hide", "restore", "suspend", "unsuspend", "dismiss", "feature", "unfeature", "edit", "done"];
 const perPage = 50;
 
 // What changed, in a line: before and after for edits, hides and features; how many reports it closed
@@ -30,7 +30,7 @@ export default async function AdminLogPage(props: PageProps<"/admin/log">) {
   const { supabase } = await requireAdmin("/admin/log");
   const params = await props.searchParams;
   const action = actions.find((a) => a === params.action) ?? null;
-  const kind = isReportKind(params.type) ? params.type : null;
+  const kind = params.type === "feedback" || isReportKind(params.type) ? params.type : null;
   const target = typeof params.target === "string" && /^[0-9a-f-]{36}$/.test(params.target) ? params.target : null;
   const page = Math.max(1, Number(params.page) || 1);
 
@@ -74,7 +74,7 @@ export default async function AdminLogPage(props: PageProps<"/admin/log">) {
         </div>
         <div className="flex flex-wrap gap-1">
           {chip("Everything", href({ type: null, page: null }), !kind)}
-          {(["person", "team", "event"] as const).map((k) => chip(k === "person" ? "People" : k === "team" ? "Teams" : "Events", href({ type: k, page: null }), kind === k))}
+          {(["person", "team", "event", "feedback"] as const).map((k) => chip(k === "person" ? "People" : k === "team" ? "Teams" : k === "event" ? "Events" : "Feedback", href({ type: k, page: null }), kind === k))}
           {target && chip(`Only ${names.get(target) ?? "this one"} ×`, href({ target: null, page: null }), true)}
         </div>
       </div>
@@ -91,6 +91,8 @@ export default async function AdminLogPage(props: PageProps<"/admin/log">) {
                 <MonoLabel tone="muted">{e.action}</MonoLabel>
                 {e.target_type === "person" ? (
                   <PersonLink id={e.target_id} className="font-medium hover:text-accent">{names.get(e.target_id) ?? "Deleted person"}</PersonLink>
+                ) : e.target_type === "feedback" ? (
+                  <Link href="/admin/feedback" className="font-medium hover:text-accent">a feedback message</Link>
                 ) : (
                   <Link href={targetPath(e.target_type, e.target_id)} className="font-medium hover:text-accent">{names.get(e.target_id) ?? `Deleted ${e.target_type}`}</Link>
                 )}

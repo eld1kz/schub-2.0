@@ -89,6 +89,8 @@ describe("delete_my_account", () => {
     // An idea and a vote (supabase/team-ideas.sql)
     const idea = must(await service.from("team_ideas").insert({ team_id: team, author_id: owner.id, title: "Leaver's idea" }).select("id").single()).id;
     ok(await service.from("team_idea_votes").insert({ idea_id: idea, user_id: owner.id }));
+    // Beta feedback (supabase/feedback.sql) stays, without its sender
+    ok(await owner.client.from("feedback").insert({ type: "idea", message: "x", browser_id: crypto.randomUUID() }));
     // "Would you build with them again?" (supabase/build-again.sql), both ways
     ok(await service.from("build_again").insert([
       { entry_id: entry, rater_id: owner.id, ratee_id: first.id, answer: true },

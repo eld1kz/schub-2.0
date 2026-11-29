@@ -10,19 +10,25 @@ import { NavTabs, TabBar } from "./nav-tabs";
 import { AccountMenu } from "./account-menu";
 import { SentryUser } from "./sentry-user";
 import { SaveTimezone } from "./save-timezone";
-import { Avatar, SubmitButton, RowKeys } from "@/components/ui";
+import { Feedback } from "../feedback";
+import { Avatar, SubmitButton, RowKeys, MonoLabel } from "@/components/ui";
 
-function Header({ counts = {}, profileHref = "/profile", account }: { counts?: Record<string, number>; profileHref?: string; account?: ReactNode }) {
+// `feedback`: the button beside the search. Members have it from sm up, and in the account menu on phones.
+function Header({ counts = {}, profileHref = "/profile", account, feedback }: { counts?: Record<string, number>; profileHref?: string; account?: ReactNode; feedback?: ReactNode }) {
   return (
     <>
       <header className="border-b border-border">
         <div className="mx-auto flex h-15 max-w-wide items-center gap-4 px-4 sm:gap-12 sm:px-12">
-          <Link href="/opportunities" className="flex items-center gap-2 text-xl font-bold tracking-tighter">
-            <span aria-hidden className="h-3 w-3 rounded-sm bg-accent" />
-            schub
-          </Link>
+          <span className="flex items-center gap-2">
+            <Link href="/opportunities" className="flex items-center gap-2 text-xl font-bold tracking-tighter">
+              <span aria-hidden className="h-3 w-3 rounded-sm bg-accent" />
+              schub
+            </Link>
+            <MonoLabel tone="muted">Beta</MonoLabel>
+          </span>
           <NavTabs counts={counts} />
           <span className="flex-1" />
+          {feedback}
           <GlobalSearch />
           {account}
         </div>
@@ -37,7 +43,7 @@ const menuItem = "block px-4 py-2 text-foreground hover:bg-foreground/5";
 // Things waiting on you: connection requests, applications to your teams and invitations to you. Guests get a sign-in button.
 async function NavWithCounts() {
   const { supabase, userId, isGuest } = await requireUser();
-  if (isGuest) return <Header account={<SignInButton label="Sign in" />} />;
+  if (isGuest) return <Header account={<SignInButton label="Sign in" />} feedback={<Feedback variant="quiet" size="sm" />} />;
   const [requests, teamsCount, me, notifications, unread, access] = await Promise.all([
     supabase.from("connections").select("id, sender:profiles!sender_id!inner(id)", { count: "exact", head: true }).eq("receiver_id", userId).eq("status", "pending").is("sender.hidden_at", null),
     // Applications to your teams and invitations to you (lib/teams.ts)
@@ -58,11 +64,12 @@ async function NavWithCounts() {
         <Link href={`/u/${userId}`} className={menuItem}>Your profile</Link>
         <Link href="/settings" className={menuItem}>Settings</Link>
         {access.data && access.data !== "none" && <Link href="/admin" className={menuItem}>Admin</Link>}
+        <Feedback variant="bare" className={`${menuItem} w-full text-left sm:hidden`} />
         <form action={signOut} className="border-t border-border pt-1 mt-1"><SubmitButton variant="bare" className={`${menuItem} w-full text-left`}>Sign out</SubmitButton></form>
       </AccountMenu>
     </span>
   );
-  return <Header counts={{ "/people": requests.count ?? 0, "/teams": teamsCount }} profileHref={`/u/${userId}`} account={account} />;
+  return <Header counts={{ "/people": requests.count ?? 0, "/teams": teamsCount }} profileHref={`/u/${userId}`} account={account} feedback={<Feedback variant="quiet" size="sm" showFrom="sm" />} />;
 }
 
 // A suspended member can still browse; the database refuses everything they try to write (supabase/admin.sql)

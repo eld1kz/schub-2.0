@@ -4,6 +4,7 @@ import { knownSkills } from "@/lib/skills";
 import { knownGoals } from "@/lib/goals";
 import { knownLanguages } from "@/lib/languages";
 import { OnboardingFlow } from "./onboarding-flow";
+import { MonoLabel } from "@/components/ui";
 
 // Outside the (app) group, so there's no nav. New Google accounts land here from /auth/callback.
 export const instant = false;
@@ -17,11 +18,12 @@ export default async function OnboardingPage(props: PageProps<"/onboarding">) {
   return (
     <>
       <header className="border-b border-border">
-        <div className="mx-auto flex h-15 max-w-wide items-center px-4 sm:px-12">
+        <div className="mx-auto flex h-15 max-w-wide items-center gap-2 px-4 sm:px-12">
           <span className="flex items-center gap-2 text-xl font-bold tracking-tighter">
             <span aria-hidden className="h-3 w-3 rounded-sm bg-accent" />
             schub
           </span>
+          <MonoLabel tone="muted">Beta</MonoLabel>
         </div>
       </header>
       {/* Room at the bottom on phones for the pinned buttons */}

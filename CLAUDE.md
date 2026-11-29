@@ -46,6 +46,7 @@ web/src/
     globals.css             design tokens (DESIGN.md): colors (light-dark), type, spacing, radii, widths, named layouts
     page.tsx                landing page for signed-out visitors; members go to /opportunities
     landing-samples.tsx     the landing page's sample previews, built from app components (inert, data-sample)
+    feedback.tsx            the "Feedback" button and modal (top bar; account menu on phones for members)
     login/                  every sign-in option; ?next= is where to go back to
     sign-in-options.tsx     the sign-in buttons and email form, shared by / and /login
     onboarding/             first-time flow after the first sign-in
@@ -65,7 +66,7 @@ web/src/
       u/[id]/               profile: view + in-place editing for the owner (?as=visitor previews)
       profile/              redirects to /u/<you>; holds skill-picker and completion score
       settings/             your sign-in email and linked accounts, two-factor (TOTP), sign out, delete account
-      admin/                Overview, Reports, Imports (approve / edit / reject imported events), People, Events
+      admin/                Overview, Reports, Feedback, Imports (approve / edit / reject imported events), People, Events
                             (events/[id] is the edit page, the opportunity form in edit mode), Log; verify/ is the
                             "Enter your 6-digit code" screen. Every page calls
                             requireAdmin() and renders inside AdminShell; reason-action.tsx is a logged action
@@ -106,6 +107,7 @@ web/src/
     supabase/client.ts      the browser client, only for listening to realtime changes
     admin.ts                adminAccess() (admin / code / setup / none) and requireAdmin() for /admin and its actions
     reports.ts              report reasons per kind (the same lists as the check in admin.sql)
+    feedback.ts             feedback types (the same list as the check in feedback.sql)
 web/DESIGN.md               tokens, components, when to use which, how to add one
 web/eslint-rules/           design-tokens.mjs: the lint rule that keeps pages on the tokens and components
 web/supabase/               SQL migrations, run by hand in the Supabase SQL Editor
@@ -118,7 +120,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos` → `feedback`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -148,6 +150,9 @@ Tables:
   reports from accounts older than 7 days hide a live event, never a featured one. Reporters read their own; only
   the admin functions change them, and `admin_restore` dismisses the open ones (`admin.sql`, `moderation.sql`).
   They outlive a deleted account: reporter_id goes null, and a deleted person's id is replaced (`leaving.sql`)
+- `feedback` — the "Feedback" button (`feedback.sql`): type, message, page_url, browser, browser_id (a random cookie),
+  user_id, done_at. Anyone inserts, signed out too, 10 a day per person or browser; only admins read; `admin_feedback_done`
+  marks one done
 - `admins` — who is an admin; added and removed only in the SQL Editor (`fix_admin.sql`), never from the app
 - `admin_actions` — the audit log: admin_id, action, target_type, target_id, reason, details (before / after),
   created_at. Append-only for everyone, the service role included; written only by the `admin_*` functions, and
