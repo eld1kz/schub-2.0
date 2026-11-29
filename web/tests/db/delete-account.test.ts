@@ -1,12 +1,6 @@
 // supabase/delete-account.sql: delete_my_account() deletes the caller and only the caller
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ADMIN, guest, id, opportunityId, service, signedOut, signInAs, type Client } from "./helpers";
-
-// Straight SQL against the local database container, for what the API can't show (the foreign keys)
-const container = `supabase_db_${readFileSync("supabase/config.toml", "utf8").match(/^project_id = "(.*)"/m)?.[1]}`;
-const sql = (query: string) => execFileSync("docker", ["exec", "-i", container, "psql", "-tA", "-U", "postgres", "-d", "postgres", "-c", query], { encoding: "utf8" }).trim();
+import { ADMIN, guest, id, opportunityId, service, signedOut, signInAs, sql, type Client } from "./helpers";
 
 // Every column, anywhere outside auth, that points at a user
 const userColumns = () =>

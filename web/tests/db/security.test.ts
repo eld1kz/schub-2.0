@@ -1,7 +1,7 @@
 // Holes found in the second security review, closed by supabase/daily-caps.sql and supabase/moderation.sql.
 import { afterEach, describe, expect, it } from "vitest";
 import { SEEDED_ADMIN_FACTOR, totp } from "../totp";
-import { A, B, adminWithoutCode, expectRefused, id, service, signInAs, signInAsAdmin, signedOut, teamId, type Client } from "./helpers";
+import { A, B, adminWithoutCode, expectRefused, id, service, signInAs, signInAsAdmin, signedOut, sql, teamId, type Client } from "./helpers";
 
 const users: string[] = [];
 const teams: string[] = [];
@@ -340,15 +340,79 @@ describe("what a hidden person or team still shows (moderation.sql)", () => {
       await service.from("profiles").update({ hidden_at: null }).eq("id", hiddenPerson);
     }
   });
+});
 
-  it("hidden people and owners of hidden teams can't delete their account", async () => {
-    const [me, owner] = [await freshMember(), await freshMember()];
-    const [team] = await newTeams(owner.id, 1);
-    await service.from("profiles").update({ hidden_at: new Date().toISOString() }).eq("id", me.id);
-    await service.from("teams").update({ hidden_at: new Date().toISOString() }).eq("id", team);
-    for (const person of [me, owner]) {
-      expectRefused(await person.client.rpc("delete_my_account"));
-      expect((await service.from("profiles").select("id").eq("id", person.id)).data).toHaveLength(1);
-    }
+describe("deleting an account (leaving.sql)", () => {
+  // A hidden person who owns a hidden team and an unhidden one with nobody else on them, was reported along with
+  // both, reported someone, and is in the admin log
+  async function setUp() {
+    const me = await freshMember();
+    const [hidden, open] = await newTeams(me.id, 2);
+    const admin = await signInAsAdmin();
+    const marker = `leaving ${crypto.randomUUID()}`;
+    const report = async (target_type: string, target_id: string, reporter_id: string) =>
+      expect((await service.from("reports").insert({ target_type, target_id, reporter_id, reason: "spam", note: marker })).error).toBeNull();
+    await report("person", me.id, id(2));
+    await report("team", hidden, id(2));
+    await report("team", open, id(3));
+    await report("person", id(4), me.id);
+    expect((await admin.rpc("admin_hide", { kind: "person", target: me.id, reason: marker })).error).toBeNull();
+    expect((await admin.rpc("admin_hide", { kind: "team", target: hidden, reason: marker })).error).toBeNull();
+    return { me, hidden, open, marker };
+  }
+
+  async function check({ me, hidden, open, marker }: Awaited<ReturnType<typeof setUp>>) {
+    expect((await service.from("profiles").select("id").eq("id", me.id)).data).toEqual([]);
+    const reports = (await service.from("reports").select("target_type, target_id, reporter_id").eq("note", marker)).data ?? [];
+    expect(reports).toHaveLength(4);
+    const log = (await service.from("admin_actions").select("target_type, target_id").eq("reason", marker)).data ?? [];
+    expect(log).toHaveLength(2);
+    expect(JSON.stringify([reports, log])).not.toContain(me.id);
+    // One stand-in for the person, the same in the report and the log
+    const alias = log.find((l) => l.target_type === "person")!.target_id;
+    expect(reports).toContainEqual({ target_type: "person", target_id: alias, reporter_id: id(2) });
+    expect(reports).toContainEqual({ target_type: "person", target_id: id(4), reporter_id: null });
+    expect(reports.filter((r) => r.target_type === "team").map((r) => r.target_id).sort()).toEqual([hidden, open].sort());
+    await service.from("reports").delete().eq("note", marker);
+  }
+
+  it("a hidden person can leave; reports and the log stay without their id", async () => {
+    const t = await setUp();
+    expect((await t.me.client.rpc("my_account_deletion_blocker")).data).toBe("");
+    expect((await t.me.client.rpc("delete_my_account")).error).toBeNull();
+    await check(t);
+  });
+
+  it("the same when the account is removed from the dashboard", async () => {
+    const t = await setUp();
+    expect((await service.auth.admin.deleteUser(t.me.id)).error).toBeNull();
+    await check(t);
+  });
+
+  it("an admin who leaves is no longer named in the log", async () => {
+    const leaver = await freshUser();
+    const reason = `leaving ${crypto.randomUUID()}`;
+    // The log takes rows only from the admin functions, so this one goes in as the database
+    sql(`insert into admin_actions (admin_id, action, target_type, target_id, reason) values ('${leaver.id}', 'hide', 'team', '${teamId(5)}', '${reason}')`);
+    await service.auth.admin.deleteUser(leaver.id);
+    const { data } = await service.from("admin_actions").select("admin_id, target_id").eq("reason", reason).single();
+    expect(data?.admin_id).not.toBe(leaver.id);
+    expect(data?.target_id).toBe(teamId(5));
+  });
+
+  it("the log still can't be changed any other way", async () => {
+    const reason = `leaving ${crypto.randomUUID()}`;
+    sql(`insert into admin_actions (admin_id, action, target_type, target_id, reason) values ('${id(20)}', 'hide', 'person', '${crypto.randomUUID()}', '${reason}')`);
+    // Even for the database owner, even for an id that belongs to nobody
+    expect(() => sql(`update admin_actions set target_id = gen_random_uuid() where reason = '${reason}'`)).toThrow();
+    expect(() => sql(`delete from admin_actions where reason = '${reason}'`)).toThrow();
+  });
+
+  it("deleting your own team, with your account staying, still takes its reports", async () => {
+    const me = await freshMember();
+    const [team] = await newTeams(me.id, 1);
+    await service.from("reports").insert({ target_type: "team", target_id: team, reporter_id: id(2), reason: "spam" });
+    await me.client.from("teams").delete().eq("id", team);
+    expect((await service.from("reports").select("id").eq("target_id", team)).data).toEqual([]);
   });
 });

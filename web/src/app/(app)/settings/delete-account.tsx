@@ -36,6 +36,7 @@ export function DeleteAccount({ blocked }: { blocked: string }) {
             <p>
               Your profile, experience, projects, awards, connections, applications and notifications are deleted for good.
               Teams you own are handed to a teammate, or deleted if nobody else is on them.
+              Reports and the moderation log are kept, without your account&apos;s ID.
             </p>
             <p className="font-medium text-foreground">This can&apos;t be undone.</p>
           </div>

@@ -113,7 +113,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -141,10 +141,12 @@ Tables:
 - `reports` — target_type (person / team / event), target_id, reporter_id, reason (lists in `lib/reports.ts`), note,
   status (open / dismissed / actioned). One per person per target; not yourself or your own team; 20 a day. 3 open
   reports from accounts older than 7 days hide a live event, never a featured one. Reporters read their own; only
-  the admin functions change them, and `admin_restore` dismisses the open ones (`admin.sql`, `moderation.sql`)
+  the admin functions change them, and `admin_restore` dismisses the open ones (`admin.sql`, `moderation.sql`).
+  They outlive a deleted account: reporter_id goes null, and a deleted person's id is replaced (`leaving.sql`)
 - `admins` — who is an admin; added and removed only in the SQL Editor (`fix_admin.sql`), never from the app
 - `admin_actions` — the audit log: admin_id, action, target_type, target_id, reason, details (before / after),
-  created_at. Append-only for everyone, the service role included; written only by the `admin_*` functions
+  created_at. Append-only for everyone, the service role included; written only by the `admin_*` functions, and
+  changed only to replace a deleted account's id (`leaving.sql`)
 - `suspensions` — user_id, reason. A suspended member reads but can't write: a restrictive policy on every
   table and on Storage. A new table needs the same three policies (the loop in `admin.sql`)
 - `visits` — per day, how often a team link was opened from a story image (`?ref=story`) or a shared link
@@ -210,7 +212,8 @@ Privacy details that are easy to break:
   After the first sign-in with any method, `/onboarding` collects the basics.
 - Members delete their own account from /settings: `deleteAccount` removes their files from Storage, then
   calls `delete_my_account()` (`delete-account.sql`), which hands owned teams to the member accepted earliest
-  and deletes the auth user; the rest cascades. The last admin can't. A new table that references a user must
+  and deletes the auth user; the rest cascades. The last admin can't. Nor can someone suspended; hidden people can. Reports and the admin
+  log stay, with the account's id replaced by a random one (`leaving.sql`). A new table that references a user must
   cascade or be handled there (`tests/db/delete-account.test.ts` checks every foreign key).
 - Never trust client-sent user IDs; read the user from the server session
   (`requireUser` / `requireMember`).

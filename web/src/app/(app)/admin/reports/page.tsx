@@ -82,7 +82,10 @@ export default async function AdminReportsPage(props: PageProps<"/admin/reports"
               <li key={r.id} className="flex flex-col gap-2 border-b border-border py-4">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <MonoLabel tone="muted">{r.target_type}</MonoLabel>
-                  {r.target_type === "person" ? (
+                  {/* A deleted account's reports are kept (supabase/leaving.sql), with nothing to open */}
+                  {!target && r.target_type !== "event" ? (
+                    <span className="text-base font-semibold">Deleted</span>
+                  ) : r.target_type === "person" ? (
                     <PersonLink id={r.target_id} className="text-base font-semibold hover:text-accent">{target?.name || "Deleted"}</PersonLink>
                   ) : (
                     <Link href={targetPath(r.target_type, r.target_id)} className="text-base font-semibold hover:text-accent">{target?.name || "Deleted"}</Link>
@@ -94,11 +97,11 @@ export default async function AdminReportsPage(props: PageProps<"/admin/reports"
                 <p className="text-meta text-muted">
                   {r.reporter ? <Link href={`/admin/people/${r.reporter.id}`} className="hover:text-foreground">{r.reporter.name || "Unnamed"}</Link> : "Deleted account"} · {when(r.created_at)}
                 </p>
-                {r.status === "open" && target && (
+                {r.status === "open" && (
                   <div className="flex flex-col gap-2 pt-1">
-                    {!target.hidden && <ReasonAction label={`Hide ${r.target_type === "event" ? "event" : r.target_type === "team" ? "team" : "profile"}`} action={adminHide.bind(null, r.target_type, r.target_id)} danger />}
+                    {target && !target.hidden && <ReasonAction label={`Hide ${r.target_type === "event" ? "event" : r.target_type === "team" ? "team" : "profile"}`} action={adminHide.bind(null, r.target_type, r.target_id)} danger />}
                     <ReasonAction label="Dismiss" action={adminDismiss.bind(null, r.id)} />
-                    {target.person && <ReasonAction label={r.target_type === "person" ? "Suspend this person" : r.target_type === "team" ? "Suspend the team's owner" : "Suspend who added it"} action={adminSuspend.bind(null, target.person, r.id)} danger />}
+                    {target?.person && <ReasonAction label={r.target_type === "person" ? "Suspend this person" : r.target_type === "team" ? "Suspend the team's owner" : "Suspend who added it"} action={adminSuspend.bind(null, target.person, r.id)} danger />}
                   </div>
                 )}
               </li>

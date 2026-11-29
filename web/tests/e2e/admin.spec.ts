@@ -226,6 +226,23 @@ test("members report a team from its page, once", async ({ context, page }) => {
   await expect(page.getByText("Report this team")).toBeHidden();
 });
 
+test("the 21st report of the day says today's limit is reached", async ({ context, page }) => {
+  const note = "daily limit test";
+  const sent = Array.from({ length: 20 }, () => ({ target_type: "person", target_id: crypto.randomUUID(), reporter_id: id(1), reason: "spam", note }));
+  expect((await service().from("reports").insert(sent)).error).toBeNull();
+  try {
+    await signInAs(context, 1);
+    await page.goto(`/teams/${team5}`);
+    await page.getByText("Report this team").click();
+    await pick(page.getByRole("combobox", { name: "What's wrong" }), "Spam");
+    await page.getByRole("button", { name: "Send report" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "You've reached today's report limit." })).toBeVisible();
+    expect((await service().from("reports").select("id").eq("target_id", team5).eq("reporter_id", id(1))).data).toEqual([]);
+  } finally {
+    await service().from("reports").delete().eq("note", note);
+  }
+});
+
 test("opening a team page from a story image or a shared link counts a visit", async ({ page }) => {
   const day = new Date().toISOString().slice(0, 10);
   const count = async (ref: string) => Number((await service().from("visits").select("count").eq("day", day).eq("ref", ref).maybeSingle()).data?.count ?? 0);

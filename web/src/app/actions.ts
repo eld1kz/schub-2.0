@@ -641,12 +641,17 @@ export async function deleteOpportunity(id: string) {
 
 // "Report" on a profile, team or event page. The database refuses yourself, your own team, and a second report
 // of the same thing, and more than 20 a day; enough open reports hide an event until an admin looks (supabase/moderation.sql).
-export async function report(kind: ReportKind, targetId: string, formData: FormData) {
+export async function report(kind: ReportKind, targetId: string, _prev: SaveResult, formData: FormData): Promise<SaveResult> {
   const { supabase } = await requireMember();
   const reason = field(formData, "reason");
-  if (!isReportKind(kind) || !(reason in REPORT_REASONS[kind])) return;
-  await supabase.from("reports").insert({ target_type: kind, target_id: targetId, reason, note: field(formData, "note").slice(0, REPORT_NOTE_MAX) });
+  if (!isReportKind(kind) || !(reason in REPORT_REASONS[kind])) return {};
+  const { error } = await supabase.from("reports").insert({ target_type: kind, target_id: targetId, reason, note: field(formData, "note").slice(0, REPORT_NOTE_MAX) });
+  // The daily cap (supabase/moderation.sql). 23505: already reported, which the page then says.
+  if (error && error.code !== "23505") {
+    return { error: error.message.includes("reports a day") ? "You've reached today's report limit." : "Couldn't send the report. Try again." };
+  }
   revalidatePath(targetPath(kind, targetId));
+  return {};
 }
 
 // Joins, or updates your note when you've already joined
