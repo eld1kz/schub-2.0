@@ -70,7 +70,7 @@ export function TeamFilters({ roles, filters }: { roles: string[]; filters: Filt
         <div className="min-w-0 sm:w-40">
           <Combobox label="Idea" placeholder="Any idea stage" value={filters.idea} onChange={(idea) => router.push(href({ ...filters, idea }))} options={ideaOptions} required={false} small />
         </div>
-        <div className="min-w-0 sm:w-44">
+        <div className="col-span-2 min-w-0 sm:w-44">
           <Combobox label="Focus area" placeholder="Any focus area" value={filters.focus} onChange={(focus) => router.push(href({ ...filters, focus }))} options={focusOptions} required={false} small />
         </div>
       </div>
