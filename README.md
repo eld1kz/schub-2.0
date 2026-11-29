@@ -1,40 +1,62 @@
-# Schub
+# Schub (Beta)
 
-**An iOS app where students find teammates, share startup ideas, and discover hackathons, grants and internships.**
+A social network for student builders: find teammates for hackathons, competitions and projects.
 
-Built with SwiftUI and Supabase.
+**[schub-eight.vercel.app](https://schub-eight.vercel.app)**
 
-## Features
+## What you can do
 
-- **Feed** — post updates and startup ideas; like and comment on both.
-- **Ideas** — each idea lists its stage (idea / building / launched) and the skills and roles it needs.
-- **Discover** — smart matching ranks other students by how well their skills fit yours, with filters for developers, designers, marketing, business and data/AI.
-- **Connect** — send connection requests and get notified when they're accepted.
-- **Opportunities** — browse hackathons, grants, internships and competitions, and apply in-app.
-- **Inbox** — real-time messaging with Supabase Realtime.
-- **Profile** — photo upload, education, experience, links and skill tags.
+- **Show your work:** a profile with projects, experience and awards your teammates confirm.
+- **Fill a team:** post a team with open roles, apply to one, or invite people whose skills complement yours.
+- **Browse events:** hackathons, competitions, grants and internships, and who's looking for a team for each.
+- **Run the team:** a team room with a countdown, checklist, pinned links and daily check-ins.
+- **Carry on afterwards:** record what you built and say who you'd build with again.
 
-## Tech stack
+## Screenshots
 
-| Part | Technology |
+<img src="web/tests/visual/__screenshots__/desktop-light/teams.png" alt="Teams with open roles, on desktop" width="100%">
+
+<p>
+  <img src="web/tests/visual/__screenshots__/desktop-light/profile-visitor.png" alt="A student's profile, on desktop" width="68%" align="top">
+  <img src="web/tests/visual/__screenshots__/phone-light/opportunities.png" alt="Opportunities, on a phone" width="30%" align="top">
+</p>
+
+The people and events shown are made-up test data.
+
+## Stack
+
+Next.js, TypeScript, Tailwind CSS, Supabase, Vercel and Sentry.
+
+## Run it locally
+
+You need Node.js 24 and Docker (running). The web app is in `web/`.
+
+```bash
+cd web
+npm install
+npm run db:local    # starts a local Supabase with sample data
+npm run dev:local   # http://localhost:3101, using that local database
+```
+
+`npm run dev` runs the app against your own Supabase project instead. Apply the migrations in `web/supabase/` to it (the order is in [CLAUDE.md](CLAUDE.md#database)), then set these in `web/.env.local`:
+
+- Required: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- Optional: `AUTH_PROVIDERS`, `VISIT_SECRET`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `KAGGLE_API_TOKEN`
+
+## Tests
+
+Run these in `web/`. All but the first need Docker and reset the local database.
+
+| Command | What it runs |
 |---|---|
-| UI | SwiftUI |
-| Architecture | MVVM (Views → ViewModels → Services) |
-| Backend | Supabase (Postgres, Auth, Storage, Realtime) |
-| Concurrency | Swift async/await |
+| `npm test` | Unit tests (Vitest) |
+| `npm run test:db` | Database permission tests |
+| `npm run test:e2e` | End-to-end tests (Playwright) |
+| `npm run test:visual` | Screenshot comparisons |
+| `npm run test:visual:update` | Accepts screenshot changes |
 
-## Project structure
+## Feedback
 
-```
-Views/        screens (feed, discover, opportunities, inbox, profile, auth)
-Components/   reusable UI (cards, chips, avatar, buttons)
-ViewModels/   state and actions for each screen
-Services/     Supabase access (posts, connections, applications, notifications)
-Models/       Codable data models
-```
+Use the **Feedback** button on [the site](https://schub-eight.vercel.app), or open a [GitHub issue](https://github.com/eld1kz/schub-2.0/issues).
 
-## Running it
-
-1. Open the project in Xcode.
-2. Create a Supabase project and put its URL and publishable key in `Config.swift`.
-3. Build and run on an iOS simulator or device.
+The original SwiftUI iOS app is still in the repository root and isn't being developed.
