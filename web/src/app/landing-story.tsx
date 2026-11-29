@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { LandingCountdown } from "./landing-countdown";
 import { Avatar, Icon, MonoLabel, ScrollScene } from "@/components/ui";
 
-// The landing page's story, four scenes that scrolling plays: Find, Build, Prove (told in the dark) and Your turn.
-// Everything in them is made up and labelled as sample data.
+// The landing page's story, four scenes that scrolling plays: Find, Build, Prove (told in the dark) and Your turn,
+// then the principles and the founder's note. Everything in the scenes is made up and labelled as sample data.
 
 // `arrives`: the scroll step someone takes their seat on
 const seats = [
@@ -158,5 +158,32 @@ export function LandingYourTurn({ signIn }: { signIn: ReactNode }) {
         <div className="flex w-full justify-center">{signIn}</div>
       </div>
     </ScrollScene>
+  );
+}
+
+const principles = ["Proof over promises.", "Open seats, open doors.", "Build with people, not résumés.", "Across borders."];
+
+// Four principles, one a line, taking turns left and right
+export function LandingPrinciples() {
+  return (
+    <section aria-label="Principles" className="border-t border-border px-4 py-12 sm:px-6 sm:py-20">
+      <ul className="mx-auto max-w-page text-headline font-semibold text-balance">
+        {principles.map((p) => (
+          <li key={p} className="border-b border-border py-6 last:border-b-0 even:text-right last:text-accent">{p}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function LandingFounder() {
+  return (
+    <section aria-label="From the founder" className="border-t border-border bg-surface px-4 py-12 sm:px-6 sm:py-20">
+      <div className="mx-auto max-w-page">
+        <p className="max-w-statement text-xl font-medium text-pretty sm:text-2xl">
+          I&apos;m Eldar, a CS student at Korea University from Kazakhstan. I built Schub because finding the right team was always the hardest part.
+        </p>
+      </div>
+    </section>
   );
 }

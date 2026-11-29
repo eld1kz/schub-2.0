@@ -45,8 +45,8 @@ web/src/
     layout.tsx              root layout, fonts
     globals.css             design tokens (DESIGN.md): colors (light-dark), type, spacing, radii, widths, named layouts
     page.tsx                landing page for signed-out visitors; members go to /opportunities
-    landing-samples.tsx     the landing page's sample previews, built from app components (inert, data-sample)
-    landing-hero.tsx, landing-story.tsx  its top and the four pinned scroll scenes (ui/ScrollScene)
+    landing-hero.tsx, landing-story.tsx  its top; the four pinned scroll scenes (ui/ScrollScene), principles and
+                            founder note; samples are inert and marked data-sample
     feedback.tsx            the "Feedback" button and modal (top bar; account menu on phones for members)
     login/                  every sign-in option; ?next= is where to go back to
     sign-in-options.tsx     the sign-in buttons and email form, shared by / and /login

@@ -17,9 +17,10 @@ export function LandingHero({ signIn }: { signIn: ReactNode }) {
     <section className="flex flex-col items-center gap-6 px-4 pt-12 pb-16 text-center sm:px-6 sm:pt-20 sm:pb-20">
       <MonoLabel as="p" tone="muted" className="rounded-md border border-line2 px-3 py-1">Beta</MonoLabel>
       <h1 className="text-hero font-semibold text-balance">Find your team.</h1>
-      <p className="grid text-xl font-medium text-muted *:col-start-1 *:row-start-1 sm:text-2xl">
+      {/* They take turns in one place; with reduced motion both show, one under the other */}
+      <p className="grid text-xl font-medium text-muted motion-safe:*:col-start-1 motion-safe:*:row-start-1 sm:text-2xl">
         <span className="hero-cycle" lang="ru">Найди свою команду</span>
-        <span className="hero-cycle hero-cycle-second opacity-0" lang="ko">팀을 찾아요</span>
+        <span className="hero-cycle hero-cycle-second motion-safe:opacity-0" lang="ko">팀을 찾아요</span>
       </p>
       <p className="max-w-form text-lg text-balance text-ink2 sm:text-xl">Teammates for hackathons and projects. Build together. Keep the proof.</p>
       <div className="flex w-full justify-center">{signIn}</div>

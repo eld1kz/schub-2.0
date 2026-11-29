@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Pencil, Briefcase } from "lucide-react";
-import { Avatar, Button, ButtonLink, CheckRow, CheckChip, Chip, ChipList, CloseIcon, Combobox, ComboboxPanel, EmptyState, ErrorText, Field, FieldLabel, IconButton, Input, MonoLabel, PageHeader, PageSkeleton, Row, Section, SectionTitle, Skeleton, Switch, Tabs, Textarea, Timeline, TimelineEntry, ToastMessage, ToggleChip, type AvatarSize, type ButtonSize, type ButtonVariant, type ComboboxOption, Icon, RowKeys } from "@/components/ui";
+import { Avatar, Button, ButtonLink, CheckRow, CheckChip, Chip, ChipList, CloseIcon, Combobox, ComboboxPanel, EmptyState, ErrorText, Field, FieldLabel, IconButton, Input, MonoLabel, PageHeader, PageSkeleton, Row, ScrollScene, Section, SectionTitle, Skeleton, Switch, Tabs, Textarea, Timeline, TimelineEntry, ToastMessage, ToggleChip, type AvatarSize, type ButtonSize, type ButtonVariant, type ComboboxOption, Icon, RowKeys } from "@/components/ui";
 import { ModalDemo } from "./modal-demo";
 import { SlotsDemo } from "./slots-demo";
 import { AnswerDemo, ConnectDemo, HoverDemo, LoadingDemo, PaletteDemo, PopDemo, TabsDemo, ToastDemo } from "./motion-demo";
@@ -371,6 +371,25 @@ export function Sheet({ scheme }: { scheme: "light" | "dark" }) {
           <ModalDemo width="dialog" id={id("modal-name")} />
           <ModalDemo width="measure" id={id("modal-name-2")} />
         </div>
+      </Section>
+
+      <Section title="Scroll scene">
+        <ScrollScene label={`${scheme} scroll scene`}>
+          <p className="text-meta text-muted">Pins while you scroll through it; still with reduced motion.</p>
+          <div className="h-px bg-border">
+            <div className="scene-fill scene-step-all h-px origin-left bg-accent" />
+          </div>
+          <p className="scene-land scene-step-1 origin-left font-mono text-xl">scene-land, step 1</p>
+          <p className="scene-arrive scene-step-1 scene-from-left">scene-arrive, step 1</p>
+          <p className="scene-appear scene-step-2">scene-appear, step 2</p>
+          <div className="flex items-center gap-2">
+            <span className="relative h-5 w-5 rounded-full border border-line2">
+              <span className="scene-tick scene-step-3 absolute inset-0 rounded-full bg-accent" />
+            </span>
+            scene-tick, step 3
+          </div>
+          <p className="scene-leave scene-step-3 text-muted">scene-leave, step 3</p>
+        </ScrollScene>
       </Section>
     </div>
   );

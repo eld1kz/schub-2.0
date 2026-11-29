@@ -21,17 +21,10 @@ test("signed-out visitors get the landing page with live data", async ({ page })
   await expect(main.locator("[data-sample]").first()).toBeVisible();
   await expect(main.locator("[data-sample]:not([inert])")).toHaveCount(0);
 
-  // Two paths, each with one way in
-  const how = main.getByRole("region", { name: "How it works" });
-  await expect(how.getByRole("heading", { level: 3 })).toHaveText(["Looking for a team", "Building a team"]);
-  await expect(how.getByRole("link", { name: "Browse teams" })).toHaveAttribute("href", "/teams");
-  await expect(how.getByRole("link", { name: "Post a team" })).toHaveAttribute("href", "/login?next=%2Fteams%2Fnew");
-
-  await expect(main.getByRole("region", { name: "What makes Schub different" }).getByRole("heading", { level: 3 })).toHaveText([
-    "Teams by event",
-    "Awards your teammates confirm",
-    "Matched on what you don't have",
-  ]);
+  // After the story: the principles and the founder's note, with nothing repeating the story
+  await expect(main.getByRole("region", { name: "Principles" }).getByRole("listitem")).toHaveText(["Proof over promises.", "Open seats, open doors.", "Build with people, not résumés.", "Across borders."]);
+  await expect(main.getByRole("region", { name: "From the founder" })).toContainText("I'm Eldar, a CS student at Korea University from Kazakhstan.");
+  for (const gone of ["How it works", "What makes Schub different"]) await expect(main.getByRole("region", { name: gone })).toHaveCount(0);
 
   // Live from Schub: up to 3 soonest upcoming opportunities, past and removed ones never
   const live = main.getByRole("region", { name: "Live from Schub" });
@@ -71,6 +64,20 @@ test("signed-out visitors get the landing page with live data", async ({ page })
   await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Sign in to Schub" })).toBeVisible();
+});
+
+test("with reduced motion, Russian and Korean both show and the scenes don't pin", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const russian = page.getByText("Найди свою команду");
+  const korean = page.getByText("팀을 찾아요");
+  // The page streams in: wait until both are on screen before measuring
+  await expect(russian).toBeVisible();
+  await expect(korean).toBeVisible();
+  await expect(russian).toHaveCSS("opacity", "1");
+  await expect(korean).toHaveCSS("opacity", "1");
+  expect((await korean.boundingBox())!.y).toBeGreaterThan((await russian.boundingBox())!.y);
+  await expect(page.locator(".scene-pin").first()).toHaveCSS("position", "static");
 });
 
 test("phones never scroll sideways", async ({ page }) => {

@@ -389,6 +389,10 @@ body {
       top: 0;
       height: 100svh;
     }
+    /* Phones: pinned for one screen of scrolling */
+    @media (max-width: 39.99rem) {
+      .scene-track { height: 200svh; }
+    }
     .scene-arrive,
     .scene-appear,
     .scene-leave,

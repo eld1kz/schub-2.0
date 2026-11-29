@@ -9,8 +9,7 @@ import { awardedIds } from "@/lib/awards";
 import { OpportunityHeader, OpportunityRow, type OpportunityRowData } from "./(app)/opportunities/opportunity-row";
 import { TeamList } from "./(app)/team-list";
 import { EventActions } from "./(app)/opportunities/event-actions";
-import { BuildingPreview, ConfirmedMark, EventMark, LookingPreview, MatchMark } from "./landing-samples";
-import { LandingBuild, LandingFind, LandingProve, LandingYourTurn } from "./landing-story";
+import { LandingBuild, LandingFind, LandingFounder, LandingPrinciples, LandingProve, LandingYourTurn } from "./landing-story";
 import { LandingHero } from "./landing-hero";
 import { PublicHeader } from "./public-header";
 import { SignInOptions } from "./sign-in-options";
@@ -99,60 +98,40 @@ export default async function Home(props: PageProps<"/">) {
           <LandingProve />
         </div>
         <LandingYourTurn signIn={<SignInOptions row />} />
-        <div className="mx-auto max-w-page px-4 sm:px-6">
-          <Part title="How it works">
-            <div className="grid gap-12 md:grid-cols-2 md:gap-8 lg:gap-16">
-              <Path
-                title="Looking for a team"
-                points={["Browse teams by event", "See where your connections are going", "Ask to join the role that fits you"]}
-                preview={<LookingPreview />}
-                action={<Link href="/teams" className={buttonClass({ variant: "secondary" })}>Browse teams</Link>}
-              />
-              <Path
-                title="Building a team"
-                points={["Post what you're building", "List the roles you need", "Review who applies, then accept or decline"]}
-                preview={<BuildingPreview />}
-                action={<Link href={signInTo("/teams/new")} className={buttonClass({ variant: "secondary" })}>Post a team</Link>}
-              />
-            </div>
-          </Part>
-
-          <Part title="What makes Schub different">
-            <div className="grid gap-8 sm:grid-cols-3 lg:gap-12">
-              <Point mark={<EventMark />} title="Teams by event" text="Every team is listed under the event it's for, with the days left to apply and the roles still open." />
-              <Point mark={<ConfirmedMark />} title="Awards your teammates confirm" text="Tag the people you won with. An award is marked confirmed only once they say yes, not just self-reported." />
-              <Point mark={<MatchMark />} title="Matched on what you don't have" text="People suggestions rank skills you don't have above the ones you share, so teams come out complete." />
-            </div>
-          </Part>
-
-          {(soonest.length > 0 || open.length > 0) && (
-            <Part title={<><LiveDot />Live from Schub</>} label="Live from Schub">
-              <div className="flex flex-col gap-12">
-                {teamsFirst ? <>{teamBlock}{opportunityBlock}</> : <>{opportunityBlock}{askBlock}{teamBlock}</>}
-              </div>
-            </Part>
-          )}
-
-          {universities.length >= 2 && (
-            <Part title="Built for students">
-              <p className="max-w-statement text-lg leading-snug text-pretty sm:text-xl">Students from {namesLine(universities)} have profiles on Schub.</p>
-            </Part>
-          )}
-
-          <Part title="Questions">
-            <dl className="grid gap-x-16 md:grid-cols-2">
-              {faq.map(([q, a]) => (
-                <div key={q} className="border-t border-border py-4">
-                  <dt className="text-base font-semibold">{q}</dt>
-                  <dd className="mt-1 text-base leading-normal text-ink2">{a}</dd>
+        <LandingPrinciples />
+        <LandingFounder />
+        {/* The same column as the story's */}
+        <div className="px-4 sm:px-6">
+          <div className="mx-auto max-w-page">
+            {(soonest.length > 0 || open.length > 0) && (
+              <Part title={<><LiveDot />Live from Schub</>} label="Live from Schub">
+                <div className="flex flex-col gap-12">
+                  {teamsFirst ? <>{teamBlock}{opportunityBlock}</> : <>{opportunityBlock}{askBlock}{teamBlock}</>}
                 </div>
-              ))}
-            </dl>
-          </Part>
+              </Part>
+            )}
+
+            {universities.length >= 2 && (
+              <Part title="Built for students">
+                <p className="max-w-statement text-lg leading-snug text-pretty sm:text-xl">Students from {namesLine(universities)} have profiles on Schub.</p>
+              </Part>
+            )}
+
+            <Part title="Questions">
+              <dl className="grid gap-x-16 md:grid-cols-2">
+                {faq.map(([q, a]) => (
+                  <div key={q} className="border-t border-border py-4">
+                    <dt className="text-base font-semibold">{q}</dt>
+                    <dd className="mt-1 text-base leading-normal text-ink2">{a}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Part>
+          </div>
         </div>
       </main>
-      <footer className="border-t border-border">
-        <nav aria-label="Browse" className="mx-auto flex max-w-page gap-6 px-4 py-6 text-sm text-ink2 sm:px-6">
+      <footer className="border-t border-border px-4 sm:px-6">
+        <nav aria-label="Browse" className="mx-auto flex max-w-page gap-6 py-6 text-sm text-ink2">
           <Link href="/opportunities" className="hover:text-foreground">Opportunities</Link>
           <Link href="/teams" className="hover:text-foreground">Teams</Link>
           <Link href="/people" className="hover:text-foreground">People</Link>
@@ -199,35 +178,6 @@ function LiveDot() {
       <span className="absolute h-full w-full rounded-full bg-accent opacity-60 motion-safe:animate-ping" />
       <span className="relative h-2 w-2 rounded-full bg-accent" />
     </span>
-  );
-}
-
-// One way to use Schub: what you do, how it looks, and where to start
-function Path({ title, points, preview, action }: { title: string; points: string[]; preview: ReactNode; action: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-4">
-      <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h3>
-      <ol className="flex flex-col gap-1.5">
-        {points.map((p, i) => (
-          <li key={p} className="flex gap-3 text-base text-ink2">
-            <span className="font-mono text-meta text-muted tabular-nums sm:pt-0">{String(i + 1).padStart(2, "0")}</span>
-            {p}
-          </li>
-        ))}
-      </ol>
-      <div className="mt-1">{preview}</div>
-      <div>{action}</div>
-    </div>
-  );
-}
-
-function Point({ mark, title, text }: { mark: ReactNode; title: string; text: string }) {
-  return (
-    <div className="flex flex-col gap-2 border-t border-border pt-4">
-      {mark}
-      <h3 className="mt-1 text-lg font-semibold">{title}</h3>
-      <p className="text-base leading-normal text-ink2">{text}</p>
-    </div>
   );
 }
 
