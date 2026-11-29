@@ -20,6 +20,7 @@ export { PageHeader } from "./page-header";
 export { Pop } from "./pop";
 export { Row, RowMark, linkedRowClass } from "./row";
 export { RowKeys } from "./row-keys";
+export { ScrollScene } from "./scroll-scene";
 export { Count, Section, SectionTitle } from "./section";
 export { PageSkeleton, Skeleton } from "./skeleton";
 export { SubmitButton } from "./submit-button";

@@ -18,6 +18,8 @@ const pages: { name: string; path: string; as?: number }[] = [
 for (const p of pages) {
   test(p.name, async ({ context, page }) => {
     if (p.as) await signInAs(context, p.as);
+    // The landing page's still version: nothing pinned or moving (a pinned scene can't be captured in one image)
+    if (p.name === "landing") await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(p.path);
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
