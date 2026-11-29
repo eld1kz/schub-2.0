@@ -247,6 +247,8 @@
 body {
   background: var(--background);
   color: var(--foreground);
+  /* A band out to the screen's edges (ui/Stage) is 100vw wide, scrollbar included: no sideways scrolling for it */
+  overflow-x: clip;
   /* Counts and dates line up */
   font-variant-numeric: tabular-nums;
 }

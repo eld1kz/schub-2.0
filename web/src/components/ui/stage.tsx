@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 import { MonoLabel } from "./mono-label";
 
-// The landing page's story, told in the dark (DESIGN.md): always the dark scheme, in light mode too. `bleed`: out to
-// the screen's edges and up under the top bar, as a band; without it, a rounded block in its column (/design).
+// The landing page's story, told in the dark (DESIGN.md): always the dark scheme, in light mode too. `bleed`: the
+// whole page from the screen's edges, the top bar to the bottom, taking back the app layout's padding around <main>
+// (pt-8 sm:pt-12 pb-bar sm:pb-20) and filling at least the screen under the top bar (h-15); without it, a rounded
+// block in its column (/design).
 export function Stage({ bleed = true, children }: { bleed?: boolean; children: ReactNode }) {
-  const shape = bleed ? "-mx-[calc(50vw-50%)] px-4 py-8 sm:px-6 sm:py-12" : "rounded-lg p-4 sm:p-8";
+  const shape = bleed
+    ? "-mx-[calc(50vw-50%)] -mt-8 -mb-bar min-h-[calc(100svh-3.75rem)] px-4 pt-8 pb-bar sm:-mt-12 sm:-mb-20 sm:px-6 sm:pt-12 sm:pb-20"
+    : "rounded-lg p-4 sm:p-8";
   return (
     <div className={`scheme-only-dark bg-background text-foreground ${shape}`}>
       <div className="mx-auto flex max-w-page flex-col gap-6 sm:gap-8">{children}</div>

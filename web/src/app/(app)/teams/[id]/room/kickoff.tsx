@@ -26,6 +26,7 @@ export function Kickoff({ entryId, card, people }: { entryId: string; card: Kick
   const unset = <span className="text-muted">Not set</span>;
   return (
     <Section
+      stacked
       id="kickoff"
       title="Kickoff"
       owner
