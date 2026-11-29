@@ -6,6 +6,7 @@ export const allTables = [
   "profiles", "posts", "ideas", "connections", "opportunities", "reports", "opportunity_participants",
   "teams", "team_applications", "projects", "experiences", "awards", "award_teammates", "notifications", "admins",
   "suspensions", "admin_actions", "app_secrets", "blocked_identities",
+  "team_entries", "entry_members", "room_tasks", "team_links", "checkins", "room_kickoffs", "room_activity",
 ];
 
 // One plausible row per table, written as `me`
@@ -29,6 +30,13 @@ export const newRows = (me: string): Record<string, Record<string, unknown>> => 
   admin_actions: { admin_id: me, action: "hide", target_type: "person", target_id: A },
   app_secrets: { name: "guest", value: "guest-guest-guest-guest" },
   blocked_identities: { hash: "guest" },
+  team_entries: { team_id: teamId(5), opportunity_id: opportunityId(1) },
+  entry_members: { entry_id: opportunityId(1), user_id: me, role: "Guest" },
+  room_tasks: { entry_id: opportunityId(1), title: "Guest task" },
+  team_links: { team_id: teamId(2), title: "Guest link", url: "https://example.com/guest" },
+  checkins: { entry_id: opportunityId(1), user_id: me, done: "Guest" },
+  room_kickoffs: { entry_id: opportunityId(1) },
+  room_activity: { entry_id: opportunityId(1), kind: "joined" },
 });
 
 // A change to every row: each table has at least one of these columns
@@ -38,10 +46,13 @@ const updates: Record<string, Record<string, unknown>> = {
   teams: { title: "Hacked" }, team_applications: { status: "accepted" }, projects: { title: "Hacked" },
   experiences: { role: "Hacked" }, awards: { placement: "Winner" }, award_teammates: { status: "confirmed" },
   notifications: { read: true }, admins: { user_id: A }, suspensions: { reason: "Changed" }, admin_actions: { reason: "Changed" }, app_secrets: { value: "changed-changed-changed" }, blocked_identities: { hash: "changed" },
+  team_entries: { status: "placed" }, entry_members: { role: "Hacked" }, room_tasks: { done: true }, team_links: { title: "Hacked" },
+  checkins: { done: "Hacked" }, room_kickoffs: { chat_url: "" }, room_activity: { kind: "left" },
 };
 
 // Matches every row (each of these columns is never null)
-const everyRow = (table: string) => (table === "admins" ? "user_id" : table === "app_secrets" ? "name" : table === "blocked_identities" ? "hash" : "created_at");
+const keys: Record<string, string> = { admins: "user_id", app_secrets: "name", blocked_identities: "hash", entry_members: "entry_id", room_kickoffs: "entry_id" };
+const everyRow = (table: string) => keys[table] ?? "created_at";
 
 export async function triesToWriteEverything(client: Client, me: string) {
   for (const table of allTables) {

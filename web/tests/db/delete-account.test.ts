@@ -78,6 +78,14 @@ describe("delete_my_account", () => {
     othersAward = must(await service.from("awards").insert({ user_id: second.id, placement: "Finalist", event_name: "Sam's Final", awarded_on: "2025-06-01" }).select("id").single()).id;
     ok(await service.from("award_teammates").insert({ award_id: othersAward, user_id: owner.id, status: "confirmed" }));
     ok(await service.from("notifications").insert({ user_id: first.id, actor_id: owner.id, type: "connection_request", message: "x", link: "/people" }));
+    // The team room (supabase/team-room.sql): a member, an assignee, a check-in, a decider and the log
+    const entry = must(await service.from("team_entries").insert({ team_id: team, deadline: "2090-01-01" }).select("id").single()).id;
+    ok(await owner.client.from("room_tasks").insert({ entry_id: entry, title: "Mine", assignee: owner.id, done: true }));
+    ok(await owner.client.from("checkins").insert({ entry_id: entry, user_id: owner.id, done: "x" }));
+    ok(await owner.client.from("room_kickoffs").insert({ entry_id: entry, decider_id: owner.id }));
+    ok(await first.client.from("room_tasks").update({ done: false }).eq("entry_id", entry));
+    ok(await first.client.from("room_tasks").update({ assignee: first.id }).eq("entry_id", entry));
+    ok(await first.client.from("room_tasks").update({ assignee: owner.id }).eq("entry_id", entry));
 
     // Everything above really points at the owner before the deletion
     const before = userColumns().map((col) => Number(sql(`select count(*) from ${col.split(".")[0]} where ${col.split(".")[1]} = '${owner.id}'`)));
