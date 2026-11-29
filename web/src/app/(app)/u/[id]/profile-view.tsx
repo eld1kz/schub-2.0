@@ -180,9 +180,9 @@ export function ProfileView({ id, profile: p, canEdit, owner, action, contact, p
       {pendingShared.length > 0 && <PendingSharedProjects projects={pendingShared} />}
       <div className="lg:grid lg:grid-cols-sidebar lg:items-start lg:gap-20">
         <div>
-          <header className="relative grid grid-cols-media items-center gap-x-4 gap-y-3 pb-8 sm:grid-rows-auto-fill sm:items-start sm:gap-x-8 sm:gap-y-2">
+          <header className="relative grid animate-enter grid-cols-media items-center gap-x-4 gap-y-3 pb-8 sm:grid-rows-auto-fill sm:items-start sm:gap-x-8 sm:gap-y-3 sm:pb-12">
             <Avatar url={p.avatar_url} name={p.name} size="profile" className="border border-border sm:row-span-2" priority square ring={p.open_to_collaborate ? "open" : null} />
-            <h1 className={`text-2xl leading-tight font-semibold tracking-tight sm:text-3xl sm:tracking-tighter ${canEdit ? "pr-8" : ""}`}>
+            <h1 className={`text-title font-semibold text-balance ${canEdit ? "pr-8" : ""}`}>
               {p.name || "Unnamed"}
             </h1>
             <div className="col-span-2 flex flex-col gap-2 sm:col-span-1 sm:col-start-2">
