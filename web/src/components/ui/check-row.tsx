@@ -9,14 +9,15 @@ import { Icon } from "./icon";
 export function CheckRow({ label, checked, onChange, disabled, children }: {
   label: string;
   checked: boolean;
-  onChange: (checked: boolean) => void;
+  // Left out on /design, a server component, which can't pass a function: the box then stays as it is
+  onChange?: (checked: boolean) => void;
   disabled?: boolean;
   children?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2 border-b border-border py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <label className="flex min-w-0 cursor-pointer items-start gap-3 text-base">
-        <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange?.(e.target.checked)} className="peer sr-only" />
         <span aria-hidden className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-sm border border-line2 text-transparent transition-colors peer-checked:border-accent peer-checked:bg-accent peer-checked:text-on-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2">
           <Icon icon={Check} />
         </span>

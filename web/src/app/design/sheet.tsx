@@ -204,8 +204,8 @@ export function Sheet({ scheme }: { scheme: "light" | "dark" }) {
           <Switch name={id("d-switch-on")} label="On" defaultChecked />
           <Switch name={id("d-switch-off")} label="Off" defaultChecked={false} />
           <div>
-            <CheckRow label="A task to do" checked={false} onChange={() => {}} />
-            <CheckRow label="A ticked task" checked onChange={() => {}}>
+            <CheckRow label="A task to do" checked={false} />
+            <CheckRow label="A ticked task" checked>
               <Button type="button" variant="quiet" size="sm">Remove</Button>
             </CheckRow>
           </div>
