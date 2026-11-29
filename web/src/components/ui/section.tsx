@@ -32,9 +32,13 @@ export function Section({ id, title, quiet = false, count, add, edit, editOnHove
     return (
       <section id={id} className="group/section flex scroll-mt-6 flex-col gap-6 border-t border-line2 py-8 first:border-t-0 first:pt-0 sm:gap-8 sm:py-12">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-          <h2 className={`text-xl font-semibold sm:text-2xl ${quiet ? "text-ink2" : ""}`}>{title}</h2>
+          {/* The count is part of the heading's name, as in the label column's; it shows as the mono label */}
+          <h2 className={`text-xl font-semibold sm:text-2xl ${quiet ? "text-ink2" : ""}`}>
+            {title}
+            {count !== undefined && <span className="sr-only">{count}</span>}
+          </h2>
           <div className="flex items-center gap-4">
-            {count !== undefined && <MonoLabel tone="muted">{count}</MonoLabel>}
+            {count !== undefined && <span aria-hidden><MonoLabel tone="muted">{count}</MonoLabel></span>}
             {add}
             {edit && <div className={editOnHover ? "transition-opacity [@media(hover:hover)]:opacity-0 group-focus-within/section:opacity-100 group-hover/section:opacity-100" : ""}>{edit}</div>}
           </div>

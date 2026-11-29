@@ -1,5 +1,4 @@
 import { Medal, UserSearch } from "lucide-react";
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { matchScore, type MatchableProfile } from "@/lib/match";
 import { knownSkills } from "@/lib/skills";
@@ -15,7 +14,7 @@ import { TeamList } from "../../team-list";
 import { PersonRow } from "../../people/person-row";
 import { Placement, TrustLabels, awardPeople } from "../../u/[id]/awards";
 import { EventActions } from "../event-actions";
-import { Avatar, ButtonAnchor, Chip, ChipList, EmptyState, MonoLabel, PageHeader, ToastProvider, SubmitButton, ButtonLink } from "@/components/ui";
+import { Avatar, ButtonAnchor, Chip, ChipList, EmptyState, MonoLabel, PageHeader, Section, ToastProvider, SubmitButton, ButtonLink } from "@/components/ui";
 import { PersonLink } from "../../person-link";
 import { ReportLink } from "../../report-link";
 
@@ -75,18 +74,6 @@ type Props = {
   today: string;
 };
 
-function SectionHeader({ title, count, action }: { title: string; count?: number; action?: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4 border-b border-line2 pb-3">
-      <h2 className="text-lg font-semibold">
-        {title}
-        {count !== undefined && <span className="ml-1.5 font-normal text-muted">{count}</span>}
-      </h2>
-      {action}
-    </div>
-  );
-}
-
 // One placing team: the placement in the label column, then the people, prize, project and month
 function PlacedAward({ award: a }: { award: Award }) {
   const details = [a.prize_name, formatMonth(a.awarded_on)].filter(Boolean).join(" · ");
@@ -142,10 +129,11 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
     <ToastProvider>
       <PageHeader
         title={o.title}
+        big
         stack
-        className="pb-8"
+        className="pb-8 sm:pb-12"
         eyebrow={
-          <MonoLabel>
+          <MonoLabel as="p" tone="muted">
             {opportunityTypes[o.type]}
             {o.featured && <span className="text-accent"> · Featured</span>}
           </MonoLabel>
@@ -195,22 +183,20 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
       />
 
       {placed && (
-        <section className="mt-12">
-          <SectionHeader title="Schub teams that placed" count={placed.length} />
+        <Section stacked title="Schub teams that placed" count={placed.length}>
           {placed.length === 0 ? (
             <EmptyState icon={Medal} action={!isGuest && <ButtonLink href={`/u/${userId}#awards`} variant="secondary" size="sm">Add your award</ButtonLink>}>
               No results added yet.
             </EmptyState>
           ) : (
-            <div className="flex flex-col pt-4">
+            <div className="flex flex-col">
               {placed.map((a) => <PlacedAward key={a.id} award={a} />)}
             </div>
           )}
-        </section>
+        </Section>
       )}
 
-      <section id="teams" className="mt-12 scroll-mt-6">
-        <SectionHeader title={over ? "Teams" : "Teams recruiting"} count={teams.length} />
+      <Section stacked id="teams" title={over ? "Teams" : "Teams recruiting"} count={teams.length}>
         <TeamList
           teams={teams}
           userId={userId}
@@ -220,16 +206,15 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
           emptyAction={!over && <ButtonLink href={isGuest ? `/login?next=${encodeURIComponent(`/teams/new?opportunity=${o.id}`)}` : `/teams/new?opportunity=${o.id}`} variant="secondary" size="sm">Post a team</ButtonLink>}
           empty={over ? "No teams got further than saying they were going." : "No teams yet. Have one? Enter it above, or post one with the roles you need."}
         />
-      </section>
+      </Section>
 
-      <section id="looking" className="mt-12 scroll-mt-6">
-        <SectionHeader title="Looking for a team" count={others.length} />
+      <Section stacked id="looking" title="Looking for a team" count={others.length}>
         {others.length === 0 ? (
           <EmptyState icon={UserSearch} action={<ButtonLink href="/people" variant="secondary" size="sm">Browse people</ButtonLink>}>
             {mine ? "Nobody else is looking yet. You're the first." : "Nobody is looking for a team here yet."}
           </EmptyState>
         ) : (
-          <div className="flex flex-col pt-4">
+          <div className="flex flex-col">
             {others.map((p) => (
               <PersonRow
                 key={p.user_id}
@@ -257,14 +242,13 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
             ))}
           </div>
         )}
-      </section>
+      </Section>
 
       {o.description && (
-        <section className="mt-12">
-          <SectionHeader title="About" />
-          <p className="max-w-dialog pt-4 text-base leading-relaxed whitespace-pre-wrap">{o.description}</p>
+        <Section stacked title="About">
+          <p className="max-w-dialog text-base leading-relaxed whitespace-pre-wrap">{o.description}</p>
           <a href={o.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-accent hover:underline">Full details on the official page ↗</a>
-        </section>
+        </Section>
       )}
 
       {(canReport || canDelete) && (

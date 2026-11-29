@@ -8,7 +8,7 @@ import { OpportunityHeader, OpportunityRow, type OpportunityRowData } from "./op
 import { connectionsGoing, myConnections } from "@/lib/connections";
 import { eventState, myTeams } from "@/lib/teams";
 import { EventActions } from "./event-actions";
-import { ButtonLink, PageHeader, Tabs, ToastProvider } from "@/components/ui";
+import { ButtonLink, MonoLabel, PageHeader, Tabs, ToastProvider } from "@/components/ui";
 import { OpportunityFilters } from "./opportunity-filters";
 
 export const instant = false;
@@ -85,9 +85,12 @@ export default async function OpportunitiesPage(props: PageProps<"/opportunities
     <ToastProvider>
     <div className="flex flex-col gap-6">
       <PageHeader
+        big
         title="Opportunities"
+        eyebrow={<MonoLabel as="p" tone="muted">Events · {all.length} upcoming</MonoLabel>}
         description="Hackathons, competitions, grants and internships open to students."
         quietOnPhones
+        className="sm:pb-6"
         action={
           <>
             <ButtonLink href="/opportunities/new" variant="secondary" showFrom="sm">Add opportunity</ButtonLink>
