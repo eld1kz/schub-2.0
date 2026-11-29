@@ -49,10 +49,11 @@ create table if not exists team_idea_votes (
   primary key (idea_id, user_id)
 );
 
--- Runs as its owner, so policies can ask without depending on what the caller may read
+-- Runs as its owner, so policies can ask without depending on what the caller may read. It filters for itself
+-- (moderation.sql): about a hidden team it answers only its owner, members and admins.
 create or replace function team_idea_open(team uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from teams where id = team and idea_status = 'open');
+  select team_visible(team) and exists (select 1 from teams where id = team and idea_status = 'open');
 $$;
 revoke execute on function team_idea_open(uuid) from public, anon;
 grant execute on function team_idea_open(uuid) to authenticated;

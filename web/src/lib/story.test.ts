@@ -26,6 +26,12 @@ describe("headline", () => {
     expect(headline(["Backend", "Designer", "ML"], null, "en", true)).toEqual({ line: "We need 3 more people · idea open, let's decide together", list: ["Backend", "Designer", "ML"] });
   });
 
+  it("still fits the link preview's two lines with the idea open, a long typed-in role included", () => {
+    for (const open of [["Backend", "Designer", "ML"], ["Embedded systems engineer for robotics"]]) {
+      expect(wrap(headline(open, null, "en", true).line, 48, 1072).length).toBeLessThanOrEqual(2);
+    }
+  });
+
   it("says the team is set when every role is filled", () => {
     expect(headline([], "Imagine Cup").line).toBe("Team set for Imagine Cup");
     expect(headline([], null).line).toBe("Team set");

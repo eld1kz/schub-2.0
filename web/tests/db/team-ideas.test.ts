@@ -106,6 +106,10 @@ describe("ideas and votes", () => {
       }
       expectRefused(await pick(signedOut(), idea));
     });
+    // Nor ask whether a hidden team is still choosing
+    ok(await service.from("teams").update({ hidden_at: new Date().toISOString() }).eq("id", team));
+    expect(must(await outsider.client.rpc("team_idea_open", { team }))).toBe(false);
+    expect(must(await member.client.rpc("team_idea_open", { team }))).toBe(true);
   });
 
   it("a suspended member reads but can't propose, vote or pick; a hidden person's ideas are theirs alone", async () => {
