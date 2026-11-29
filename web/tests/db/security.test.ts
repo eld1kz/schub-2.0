@@ -560,3 +560,33 @@ describe("leaving while suspended (rejoin-block.sql)", () => {
     expect(data).toEqual({ owner_id: mate.id, roles: left, role_notes: left.includes("Frontend") ? { Frontend: "React" } : {} });
   });
 });
+
+// app_secrets holds the visit secret and the blocklist's key; blocked_identities the blocklist itself
+describe.each(["app_secrets", "blocked_identities"])("%s is closed to the API", (table) => {
+  it("has row level security, no policy that lets anyone in, and no privilege for anon or authenticated", () => {
+    expect(sql(`select relrowsecurity from pg_class where oid = 'public.${table}'::regclass`)).toBe("t");
+    expect(sql(`select count(*) from pg_policies where schemaname = 'public' and tablename = '${table}' and permissive = 'PERMISSIVE'`)).toBe("0");
+    for (const role of ["anon", "authenticated"]) {
+      const granted = sql(`
+        select has_table_privilege('${role}', 'public.${table}', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+          or has_any_column_privilege('${role}', 'public.${table}', 'SELECT,INSERT,UPDATE,REFERENCES')`);
+      expect(granted, role).toBe("f");
+    }
+  });
+
+  it("can't be read by anyone through the API, admins included", async () => {
+    sql("insert into blocked_identities (hash) values ('closed-table-test') on conflict do nothing");
+    try {
+      // There's something to read
+      expect(Number(sql(`select count(*) from ${table}`))).toBeGreaterThan(0);
+      for (const client of [signedOut(), await signInAs(1), await adminWithoutCode(), await signInAsAdmin()]) {
+        const { data, error } = await client.from(table).select("*");
+        // Refused outright, not just an empty answer
+        expect(error?.code).toBe("42501");
+        expect(data).toBeNull();
+      }
+    } finally {
+      sql("delete from blocked_identities where hash = 'closed-table-test'");
+    }
+  });
+});
