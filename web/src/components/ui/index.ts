@@ -31,3 +31,5 @@ export { Tabs, type Tab } from "./tabs";
 export { Timeline, TimelineEntry } from "./timeline";
 export { ToastMessage, ToastProvider, useToast } from "./toast";
 export { useLinger } from "./use-linger";
+export { Panel } from "./panel";
+export { Stage, StageHead } from "./stage";

@@ -97,6 +97,10 @@
   --text-headline: clamp(36px, 6vw, 88px);
   --text-headline--line-height: 1;
   --text-headline--letter-spacing: -0.045em;
+  /* A page's title in the app, the landing's scale brought down */
+  --text-title: clamp(40px, 5.5vw, 72px);
+  --text-title--line-height: 1;
+  --text-title--letter-spacing: -0.04em;
   --text-hero: clamp(60px, 11.5vw, 168px);
   --text-hero--line-height: 0.95;
   --text-hero--letter-spacing: -0.05em;
@@ -137,6 +141,11 @@
   --animate-pop: pop 240ms var(--ease-spring);
   /* A member dropping into their team slot */
   --animate-slot-in: slot-in 480ms var(--ease-spring);
+  /* A page's header and panels rising into place as it opens */
+  --animate-enter: enter 480ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes enter {
+    from { opacity: 0; translate: 0 12px; }
+  }
   @keyframes slot-in {
     from { opacity: 0; scale: 1.6; translate: 0 -16px; }
   }
@@ -212,6 +221,13 @@
   /* The share dialog: the story image, then the ways to share it */
   grid-template-columns: 220px minmax(0, 1fr);
 }
+/* What enters after the page header, a beat later each */
+@utility enter-delay-1 {
+  animation-delay: 80ms;
+}
+@utility enter-delay-2 {
+  animation-delay: 160ms;
+}
 /* An icon inline with text sits on the text's baseline, like a letter */
 @utility align-icon {
   vertical-align: -0.125em;
@@ -231,6 +247,8 @@
 body {
   background: var(--background);
   color: var(--foreground);
+  /* A band out to the screen's edges (ui/Stage) is 100vw wide, scrollbar included: no sideways scrolling for it */
+  overflow-x: clip;
   /* Counts and dates line up */
   font-variant-numeric: tabular-nums;
 }

@@ -26,7 +26,7 @@ export function Links({ teamId, links }: { teamId: string; links: TeamLink[] }) 
     </EditDialog>
   );
   return (
-    <Section id="links" title="Pinned links" count={links.length}>
+    <Section stacked id="links" title="Pinned links" count={links.length}>
       {links.length === 0 ? (
         <EmptyState icon={Link2} action={add}>Nothing pinned yet: the repo, the design file, the submission page.</EmptyState>
       ) : (

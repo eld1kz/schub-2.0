@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { daysLabel, daysUntil, formatDay, today as utcToday } from "@/lib/opportunities";
 import { checklist, firstRoom, offerSubmitted, roomColumns, roomDates, roomDue, roomFrozen, roomOver, roomTitle, type Room, type TaskRow } from "@/lib/room";
 import { setEntryStatus } from "@/app/actions";
-import { ActionButton, EmptyState, MonoLabel, Section, ToastProvider, toggleChipClass } from "@/components/ui";
+import { ActionButton, EmptyState, MonoLabel, Panel, Section, Stage, StageHead, ToastProvider, toggleChipClass } from "@/components/ui";
 import { EntryStatusControl, EntryStatusLabel } from "../../../entry-status";
 import { TeamTabs } from "../team-tabs";
 import { AfterEvent } from "./after-event";
@@ -47,7 +47,7 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
 
   const header = (
     <header className="flex flex-col gap-4">
-      <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl sm:tracking-tighter">
+      <h1 className="text-lg font-semibold">
         <Link href={`/teams/${id}`} className="hover:text-accent">{team.data.title}</Link>
       </h1>
       <TeamTabs teamId={id} current="room" />
@@ -68,13 +68,12 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
   if (!room) {
     return (
       <ToastProvider>
-        <div className="max-w-column">
+        <Stage>
           {header}
-          <div className="h-6" />
           <EmptyState icon={MessageSquare} action={<ProjectDialog teamId={id} today={today} />}>
             A room opens when the team enters an event, or starts a project of its own.
           </EmptyState>
-        </div>
+        </Stage>
       </ToastProvider>
     );
   }
@@ -95,12 +94,17 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
   const feed = (checkins.data ?? []) as unknown as Checkin[];
   const due = roomDue(room, today);
   const left = due && due >= today ? daysUntil(due, today) : null;
+  // How far from the room opening to its deadline: the line under the tabs fills with it
+  const span = due ? daysUntil(due, room.created_at.slice(0, 10)) : 0;
+  const progress = roomOver(room, today) ? 1 : left !== null && span > 0 ? 1 - left / span : undefined;
   const title = roomTitle(room);
   // Links are the team's: someone who has left it since this room froze doesn't get them (in_team_room)
   const onTeam = isOwner || Boolean((await supabase.rpc("in_team_room", { team: id })).data);
 
   const ideaOpen = team.data.idea_status === "open";
   // Like links, ideas are the team's: only for who's still on it
+  const tasks = checklist(rows, room.status, room.opportunity_id === null, ideaOpen);
+  const done = tasks.filter((t) => t.done).length;
   const ideas = ideaOpen && onTeam
     ? await supabase.from("team_ideas").select("id, title, pitch, author_id, author:profiles!author_id(name), team_idea_votes(user_id)").eq("team_id", id).order("created_at")
     : null;
@@ -108,36 +112,51 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
   return (
     <ToastProvider>
       <RoomLive entryId={room.id} />
-      {/* The tabs' rule is the first section's */}
-      <div className="max-w-column [&>section:first-of-type]:border-t-0">
+      <Stage>
         {header}
-        <Section id="event" title={room.opportunity_id ? "Event" : "Project"} owner edit={isOwner && room.opportunity_id === null && <ProjectDialog teamId={id} entryId={room.id} deadline={room.deadline ?? undefined} today={today} />}>
-          <div className="flex flex-col items-start gap-3">
-            {room.opportunity ? (
-              <Link href={`/opportunities/${room.opportunity.id}`} className="text-lg font-semibold hover:text-accent">{title}</Link>
-            ) : (
-              <p className="text-lg font-semibold">{title}</p>
-            )}
-            {roomDates(room) && <p className="text-sm text-ink2 tabular-nums">{roomDates(room)}</p>}
-            <p role="timer" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              {left !== null && due ? (
-                <>
-                  <span className="text-2xl font-semibold text-accent tabular-nums">{daysLabel(left)}</span>
-                  <span className="text-sm text-ink2">Deadline {formatDay(due)}</span>
-                </>
-              ) : (
-                <span className="text-sm text-ink2">{roomOver(room, today) ? "This is over." : "No deadline set."}</span>
+        <section id="event" aria-label={room.opportunity_id ? "Event" : "Project"} className="flex flex-col gap-4 sm:gap-6">
+          <StageHead
+            title={room.opportunity ? <Link href={`/opportunities/${room.opportunity.id}`} className="hover:text-accent">{title}</Link> : title}
+            label={roomDates(room) && <span className="tabular-nums">{roomDates(room)}</span>}
+            progress={progress}
+          />
+          <div className="grid gap-4 md:grid-cols-2">
+            <Panel label={left !== null ? "Deadline in" : room.opportunity_id ? "Event" : "Project"} enter={1}>
+              <p role="timer" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                {left !== null && due ? (
+                  <>
+                    <span className="font-mono text-3xl font-medium tabular-nums">{daysLabel(left)}</span>
+                    <span className="text-sm text-ink2">Deadline {formatDay(due)}</span>
+                  </>
+                ) : (
+                  <span className="text-base text-ink2">{roomOver(room, today) ? "This is over." : "No deadline set."}</span>
+                )}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                {isOwner ? (
+                  <EntryStatusControl key={`${room.id}:${room.status}`} entryId={room.id} teamTitle={team.data.title} event={room.opportunity} status={room.status} userId={userId} />
+                ) : (
+                  <EntryStatusLabel status={room.status} />
+                )}
+                {isOwner && room.opportunity_id === null && <ProjectDialog teamId={id} entryId={room.id} deadline={room.deadline ?? undefined} today={today} />}
+              </div>
+              {roomFrozen(room, today) && <MonoLabel as="p" tone="muted">The room&apos;s members no longer change</MonoLabel>}
+              {canStart && <div><ProjectDialog teamId={id} today={today} /></div>}
+            </Panel>
+            <Panel as="section" label={`Checklist · ${done} of ${tasks.length}`} enter={1}>
+              <h2 id="checklist" className="sr-only">Checklist</h2>
+              {offerSubmitted(rows, room.status) && (
+                <div role="status" className="flex flex-col gap-3 rounded-md bg-accent-soft p-3">
+                  <p className="text-base">
+                    {isOwner ? "Submitted? Set the entry to Submitted. The room's members stop changing then." : "Submitted? The team's owner can set the entry to Submitted."}
+                  </p>
+                  {isOwner && <div><ActionButton size="sm" action={setEntryStatus.bind(null, room.id, "submitted")}>Set to Submitted</ActionButton></div>}
+                </div>
               )}
-            </p>
-            {isOwner ? (
-              <EntryStatusControl key={`${room.id}:${room.status}`} entryId={room.id} teamTitle={team.data.title} event={room.opportunity} status={room.status} userId={userId} />
-            ) : (
-              <EntryStatusLabel status={room.status} />
-            )}
-            {roomFrozen(room, today) && <MonoLabel tone="muted">The room&apos;s members no longer change</MonoLabel>}
-            {canStart && <ProjectDialog teamId={id} today={today} />}
+              <Checklist key={room.id} entryId={room.id} tasks={tasks} people={people} />
+            </Panel>
           </div>
-        </Section>
+        </section>
 
         {/* The database's date, which decides who may answer */}
         {roomFrozen(room, utcToday()) && (
@@ -157,25 +176,15 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
 
         {ideas && <Ideas teamId={id} ideas={(ideas.data ?? []) as unknown as Idea[]} userId={userId} isOwner={isOwner} />}
 
-        <Section id="checklist" title="Checklist">
-          {offerSubmitted(rows, room.status) && (
-            <div role="status" className="mb-4 flex flex-col gap-3 rounded-md bg-accent-soft p-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-base">
-                {isOwner ? "Submitted? Set the entry to Submitted. The room's members stop changing then." : "Submitted? The team's owner can set the entry to Submitted."}
-              </p>
-              {isOwner && <ActionButton size="sm" action={setEntryStatus.bind(null, room.id, "submitted")}>Set to Submitted</ActionButton>}
-            </div>
-          )}
-          <Checklist key={room.id} entryId={room.id} tasks={checklist(rows, room.status, room.opportunity_id === null, ideaOpen)} people={people} />
-        </Section>
-
         {onTeam && <Links teamId={id} links={(links.data ?? []) as TeamLink[]} />}
 
-        <Section id="checkins" title="Check-ins">
-          <CheckinForm key={room.id} entryId={room.id} today={feed.find((c) => c.user_id === userId && c.day === today)} />
-          {feed.length > 0 ? <CheckinFeed checkins={feed} today={today} /> : <p className="text-base text-ink2">No check-ins yet. One a day: done, next, stuck.</p>}
+        <Section stacked id="checkins" title="Check-ins">
+          <Panel enter={2}>
+            <CheckinForm key={room.id} entryId={room.id} today={feed.find((c) => c.user_id === userId && c.day === today)} />
+            {feed.length > 0 ? <CheckinFeed checkins={feed} today={today} /> : <p className="text-base text-ink2">No check-ins yet. One a day: done, next, stuck.</p>}
+          </Panel>
         </Section>
-      </div>
+      </Stage>
     </ToastProvider>
   );
 }

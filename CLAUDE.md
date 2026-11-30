@@ -275,8 +275,10 @@ Privacy details that are easy to break:
 ## Design
 The UI follows **Direction A ("Document")** from the Claude Design project "Schub
 Directions" (`Schub A - Document.dc.html`): the calm, CV-like direction. No cards;
-structure comes from full-width rules and a fixed label column. One indigo accent,
-neutral everything else.
+structure comes from full-width rules and a fixed label column (profile, team page, settings). One indigo accent,
+neutral everything else. The landing page's language carries into the app through `ui/`: big titles under mono
+eyebrows (`PageHeader big`), stacked sections on list pages, `Panel` for one thing at a time, a rise on open, and
+the team room always dark (`Stage`).
 - **Use only `src/components/ui` and tokens. New patterns go into `ui/` first. Visual changes need
   `test:visual:update` and my approval.** `web/DESIGN.md` lists the tokens and components and when to use
   which; `npx eslint src` fails on bracket values, palette colors, spacing off the scale and `style=`.

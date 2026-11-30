@@ -64,7 +64,7 @@ export function Ideas({ teamId, ideas, userId, isOwner }: { teamId: string; idea
     });
   }
   return (
-    <Section id="ideas" title="Ideas" count={ideas.length}>
+    <Section stacked id="ideas" title="Ideas" count={ideas.length}>
       {ideas.length > 0 ? (
         <div className="flex flex-col pb-4">
           {ideas.map((idea) => <IdeaLine key={idea.id} idea={idea} userId={userId} isOwner={isOwner} />)}

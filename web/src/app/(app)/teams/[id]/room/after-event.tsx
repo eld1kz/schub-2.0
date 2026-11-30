@@ -40,7 +40,7 @@ export async function AfterEvent({ supabase, teamId, entryId, status, ownProject
   const answered = teammates.every((p) => answers.has(p.id));
 
   return (
-    <Section id="after" title={ownProject ? "After the project" : "After the event"}>
+    <Section stacked id="after" title={ownProject ? "After the project" : "After the event"}>
       <div className="flex flex-col items-start gap-6">
         {record && (
           <div className="flex flex-col items-start gap-3">

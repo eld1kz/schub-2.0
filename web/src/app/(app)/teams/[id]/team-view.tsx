@@ -23,7 +23,7 @@ import { ApplyButton } from "./apply-button";
 import { ShareTeamButton } from "../../share-team";
 import { TeamRowSlots, type OpenSlotAction } from "../../team-row-slots";
 import { toSlots } from "../../to-slots";
-import { Avatar, Chip, ChipList, Row, Section, buttonClass, ToastProvider, AnswerButtons, SubmitButton, ButtonLink, EmptyState } from "@/components/ui";
+import { Avatar, Chip, ChipList, MonoLabel, Panel, Row, Section, buttonClass, ToastProvider, AnswerButtons, SubmitButton, ButtonLink, EmptyState } from "@/components/ui";
 import { PersonLink } from "../../person-link";
 
 type Person = { name: string; headline: string; university: string; skills: string[]; avatar_url: string; open_to_collaborate: boolean; share_photo: boolean } | null;
@@ -192,14 +192,14 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
   return (
     <ToastProvider>
       <div className="max-w-column">
-        <header className="flex flex-col gap-3 pb-8">
+        <header className="flex animate-enter flex-col gap-3 pb-8 sm:pb-12">
           {opportunity && (
-            <p className="text-sm text-ink2">
-              For <Link href={`/opportunities/${opportunity.id}`} className="font-medium text-accent hover:underline">{opportunity.title}</Link>
-            </p>
+            <MonoLabel as="p" tone="muted">
+              For <Link href={`/opportunities/${opportunity.id}`} className="text-accent hover:underline">{opportunity.title}</Link>
+            </MonoLabel>
           )}
           <div className="flex items-start justify-between gap-4">
-            <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl sm:tracking-tighter">{t.title}</h1>
+            <h1 className="text-title font-semibold text-balance">{t.title}</h1>
             {isOwner && <TeamEdit team={t} applications={applications} />}
           </div>
           {tabs}
@@ -230,7 +230,9 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
             <p className="mt-2 text-sm font-semibold">You&apos;re on this team as {mine.role}.</p>
           )}
           <section aria-label="Team" className="mt-4">
-            <TeamRowSlots slots={slots} size="lg" closed={over} open={slotAction} />
+            <Panel enter={1}>
+              <TeamRowSlots slots={slots} size="lg" closed={over} open={slotAction} />
+            </Panel>
           </section>
         </header>
 
