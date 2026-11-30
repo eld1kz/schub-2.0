@@ -66,6 +66,7 @@ web/src/
     onboarding/             first-time flow after the first sign-in
     auth/callback/          OAuth and email-link callback
     teams/[id]/share/       phone page opened from the share dialog's QR code: the story image and Share
+    attachments/[id]/       "Open" on an attached file: a redirect to a one-minute signed address
     design/                 /design, development only: every ui component in every state, light and dark
     (app)/
       layout.tsx            top bar (tabs, search, bell, avatar), phone tab bar, nav counts
@@ -87,6 +88,7 @@ web/src/
                             with its reason field
       teams/[id]/room/      the team room, a tab on the team page for members only (anyone else gets not-found):
                             countdown, kickoff card, checklist, pinned links, check-ins; live.tsx refreshes it
+      attachments.tsx       the paperclip list and a certified skill's popover; attach.tsx adds links and files
       report-link.tsx       the quiet "Report" link at the foot of profiles, teams and events
       feed/                 posts and ideas; on hold, not linked from the nav
       connect-button.tsx, team-list.tsx, global-search.tsx, notifications.tsx
@@ -134,7 +136,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos` → `feedback` → `locale`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos` → `feedback` → `locale` → `attachments`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -238,6 +240,15 @@ Tables:
   triggers (`shared-projects.sql`): the owner is confirmed, every accepted member is asked; changing the title or
   result sets confirmed members back to pending. Members answer and hide it from their own profile. Confirmed rows
   are public; confirmed, not hidden ones show in the member's Projects with "Built with".
+- `attachments` (`attachments.sql`) — links and files on a skill (target_id is its name), project, experience, award
+  or team entry (shown on the team page and in its room): owner_id, kind, title, issuer, year, url or storage_path,
+  visibility (public / team = shares a team with the owner / private). An entry's are always `team`: its owner and
+  accepted members; the uploader or the team's owner removes them. Links are inserted directly (http/https); files
+  only through `attach_file()` with the `uploads` secret (`UPLOAD_SECRET`, server only), after the server checks
+  the bytes. Flow: signed upload URL, browser uploads to the private `attachments` bucket, server checks and records
+  (Vercel refuses request bodies over 4.5 MB). 5 MB a file, 50 MB a person. Files open at `/attachments/[id]`, signed
+  for a minute. Triggers delete rows with their item or skill and list the files in `attachment_trash`; the app
+  removes them (`removeTrashedFiles`), since SQL can't. A new item type needs a delete trigger.
 - `notifications` — written only by triggers; the app just reads and marks them read
 - `ideas`, `posts` — used by the on-hold feed
 

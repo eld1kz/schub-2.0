@@ -420,7 +420,8 @@
     "newPreview": "New photo preview",
     "newPhoto": "New photo",
     "changePhoto": "Change photo",
-    "photoLabel": "Photo (JPG, PNG or WebP, up to 4 MB)"
+    "photoLabel": "Photo (JPG, PNG or WebP, up to 4 MB)",
+    "certified": "certified"
   },
   "opportunities": {
     "countryOrOnline": "{country} or online",
@@ -1407,7 +1408,16 @@
     "reasonMax": "Keep the reason to {max} characters.",
     "unknownKind": "Unknown kind.",
     "tagMax": "Tag up to {max} teammates.",
-    "writeUpTo": "Write up to {max} characters."
+    "writeUpTo": "Write up to {max} characters.",
+    "chooseSkill": "Pick a skill.",
+    "attachNeeds": "Add a link or a file.",
+    "attachName": "Name it.",
+    "attachYear": "Enter a year from 1950 to 2100.",
+    "fileTooBig": "The file should be 5 MB or less.",
+    "fileWrong": "Only PDF, PNG, JPG and WebP files can be attached.",
+    "storageFull": "You can store up to 50 MB of files. Delete some to make room.",
+    "attachFailed": "Couldn't attach it. Try again.",
+    "attachRemoveFailed": "Couldn't remove it. Try again."
   },
   "dbErrors": {
     "opportunityCap": "You can add up to 5 opportunities a day. Try again tomorrow.",
@@ -1436,7 +1446,8 @@
     "unknownField": "Unknown field.",
     "approveReject": "Approve or reject.",
     "notWaiting": "That import isn't waiting for review.",
-    "messageClosed": "That message isn't open."
+    "messageClosed": "That message isn't open.",
+    "storageCap": "You can store up to 50 MB of files. Delete some to make room."
   },
   "notificationText": {
     "someone": "Someone",
@@ -1458,5 +1469,35 @@
     "checkin": "Post today's check-in for {title}",
     "ideaPicked": "Your team picked its idea: {title}",
     "wrapUp": "Wrap up {title}: say who you'd build with again"
+  },
+  "attach": {
+    "attach": "Attach",
+    "attachTo": "Attach to {name}",
+    "attachments": "Attachments",
+    "add": "Add attachment",
+    "cancel": "Cancel",
+    "title": "Name",
+    "issuer": "Issuer",
+    "year": "Year",
+    "url": "Link",
+    "file": "Or a file",
+    "fileHint": "PDF, PNG, JPG or WebP, up to 5 MB. A file is used instead of the link.",
+    "visibility": "Who sees it",
+    "public": "Everyone",
+    "team": "My teammates",
+    "private": "Only me",
+    "teamOnly": "Only this team sees these.",
+    "open": "Open",
+    "view": "View certificate",
+    "openNamed": "{action}: {name}",
+    "remove": "Remove",
+    "removeNamed": "Remove {name}",
+    "removeConfirm": "Remove this attachment?",
+    "count": "{n, plural, one {# attachment} other {# attachments}}",
+    "certificatesOf": "Certificates: {skill}",
+    "addSkill": "Add skill",
+    "skill": "Skill",
+    "pickSkill": "Pick a skill",
+    "certificate": "Certificate"
   }
 }

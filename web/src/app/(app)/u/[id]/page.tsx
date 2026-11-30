@@ -7,6 +7,7 @@ import { awardColumns, type Award } from "@/lib/awards";
 import { sharedProjectColumns, type SharedProject } from "@/lib/shared-projects";
 import { adminAccess } from "@/lib/admin";
 import { isShown } from "@/lib/connections";
+import { attachmentColumns, type Attachment } from "@/lib/attachments";
 import { ConnectButton } from "../../connect-button";
 import { ReportLink } from "../../report-link";
 import { ProfileView, type Connection, type ProfileData, type Suggestion } from "./profile-view";
@@ -31,7 +32,7 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
   const canEdit = isSelf && !isGuest;
   // "?as=visitor": the owner sees the page without edit controls, empty sections or contact details
   const preview = canEdit && as === "visitor";
-  const [profile, ideas, myConnections, contacts, projects, experiences, owned, joined, looking, connections, mine, people, ownAwards, tags, opportunities, shared, myReport, buildAgain] = await Promise.all([
+  const [profile, ideas, myConnections, contacts, projects, experiences, owned, joined, looking, connections, mine, people, ownAwards, tags, opportunities, shared, myReport, buildAgain, ownAttachments] = await Promise.all([
     supabase
       .from("profiles")
       .select("name, headline, university, graduation_year, bio, skills, interests, looking_for, goals, open_to_collaborate, wanted_roles, languages, hours_per_week, work_mode, city, avatar_url, github, linkedin, website, hidden_at")
@@ -73,6 +74,8 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
     isSelf || isGuest ? { data: null } : supabase.from("reports").select("reason").eq("target_type", "person").eq("target_id", id).eq("reporter_id", userId).maybeSingle(),
     // How many teammates would build with them again; null below 2 (supabase/build-again.sql)
     supabase.rpc("build_again_count", { person: id }),
+    // What's attached to their skills and items, as far as the viewer may see it (supabase/attachments.sql)
+    supabase.from("attachments").select(attachmentColumns).eq("owner_id", id).neq("target_type", "entry").order("created_at"),
   ]);
   const p = profile.data as (ProfileData & { hidden_at: string | null }) | null;
   if (!p) notFound();
@@ -82,6 +85,10 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
   const tagRows = (tags.data ?? []) as unknown as { status: string; award: Award | null }[];
   const tagged = (status: string) => tagRows.flatMap((t) => (t.status === status && t.award ? [t.award] : []));
   const awards = [...((ownAwards.data ?? []) as unknown as Award[]), ...tagged("confirmed")].sort((a, b) => b.awarded_on.localeCompare(a.awarded_on));
+  // And to the awards they're tagged on, which are their owners'
+  const taggedIds = tagged("confirmed").map((a) => a.id);
+  const onTagged = taggedIds.length > 0 ? (await supabase.from("attachments").select(attachmentColumns).eq("target_type", "award").in("target_id", taggedIds).order("created_at")).data : [];
+  const attachments = ([...(ownAttachments.data ?? []), ...(onTagged ?? [])] as Attachment[]).filter((a) => !preview || a.visibility === "public");
   const projectList = (projects.data ?? []) as unknown as Project[];
   const sharedRows = ((shared.data ?? []) as unknown as { status: string; hidden: boolean; project: SharedProject | null }[]).filter((r) => r.project);
   // Visitors (and your preview) see what wasn't hidden; on your own page hidden ones show too, to bring back
@@ -125,6 +132,7 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
       action={!isSelf && <ConnectButton profileId={id} status={statusWith(id)} isGuest={isGuest} variant="primary" />}
       contact={preview ? undefined : (contacts.data as { telegram: string; email: string }[] | null)?.[0]}
       projects={projectList}
+      attachments={attachments}
       awards={awards}
       // Only on your own page, and not while previewing it as a visitor
       pendingAwards={canEdit && !preview ? tagged("pending") : []}

@@ -17,6 +17,9 @@ import { EntryStatusControl, EntryStatusLabel } from "../../entry-status";
 import { SharedProjectEdit } from "./shared-project-edit";
 import { TeamEdit } from "./team-edit";
 import { IdeaOpen } from "../../idea-open";
+import type { Attachment } from "@/lib/attachments";
+import { Attachments } from "../../attachments";
+import { AttachDialog } from "../../attach";
 import type { IdeaStatus } from "@/lib/ideas";
 import { SignInButton } from "../../sign-in";
 import { ApplyButton } from "./apply-button";
@@ -104,7 +107,7 @@ export type Team = {
 // `sharedProject`: what the team built (lib/shared-projects.ts), shown with `award`, the team's best award.
 // `results`: awards linked to the team, best first, shown next to the event they're for
 // `canRecord`: the owner may record it now (the event has ended, or there is none)
-export function TeamView({ team, applications, userId, isGuest, connections, contacts = {}, shareVersion, suggestions = {}, sharedProject = null, award, results = [], canRecord = false, hidden = false, report, tabs, pickedRole }: {
+export function TeamView({ team, applications, userId, isGuest, connections, contacts = {}, shareVersion, suggestions = {}, sharedProject = null, award, results = [], canRecord = false, hidden = false, report, tabs, pickedRole, attachments }: {
   team: Team;
   applications: Application[];
   userId: string;
@@ -125,6 +128,8 @@ export function TeamView({ team, applications, userId, isGuest, connections, con
   tabs?: ReactNode;
   // ?role=: the open slot someone clicked on the way here
   pickedRole?: string;
+  // By entry id, for the team's own members only (supabase/attachments.sql)
+  attachments?: Record<string, Attachment[]>;
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -284,6 +289,12 @@ export function TeamView({ team, applications, userId, isGuest, connections, con
                         <Link href={`/opportunities/${o.id}`} className="w-fit text-lg font-semibold hover:text-accent">{o.title}</Link>
                         <p className="text-sm text-ink2 tabular-nums">{when}</p>
                         {result && <Placement placement={result.placement} className="mt-1" />}
+                        {attachments && (
+                          <div className="mt-2 flex items-center gap-3">
+                            <AttachDialog name={o.title} targetType="entry" targetId={e.id} items={attachments[e.id] ?? []} onlyOwner={isOwner ? undefined : userId} />
+                            <Attachments items={attachments[e.id]} />
+                          </div>
+                        )}
                       </div>
                       {isOwner ? (
                         <EntryStatusControl entryId={e.id} teamTitle={team.title} event={o} status={e.status} userId={userId} />

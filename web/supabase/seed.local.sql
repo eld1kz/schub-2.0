@@ -121,6 +121,8 @@ insert into admins (user_id) values (pg_temp.fake_id(20));
 
 -- What the local app sends to count a visit (VISIT_SECRET in scripts/db-local.sh)
 insert into app_secrets (name, value) values ('visits', 'local-visit-secret');
+-- What the local app sends to attach a file (UPLOAD_SECRET in scripts/db-local.sh)
+insert into app_secrets (name, value) values ('uploads', 'local-upload-secret');
 
 -- The admin's authenticator app (admin.sql: admins need a second factor). Tests make its codes from this secret.
 insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)

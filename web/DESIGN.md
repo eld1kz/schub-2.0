@@ -145,7 +145,7 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | Component | Use it for |
 |---|---|
 | `PageHeader` | The top of every page: title, a line about it, the page's action. `big` everywhere but admin, settings and forms: the `text-title` scale, rising in. `stack` for detail pages (the action goes under the title on phones), `ruled` for forms, `eyebrow` for a muted MonoLabel above |
-| `Section` | A titled section with the title in the label column (profile, team page, settings). `count`, `add` (+ Add under the title), `owner` + `edit` (the pencil), `quiet` for an empty one on your own page. `stacked` on list pages and in the room: the title across the top, the count as a mono label, more room |
+| `Section` | A titled section with the title in the label column (profile, team page, settings). `count`, `add` (+ Add under the title), `owner` + `edit` (the pencil), `beside` (a button next to the pencil, always showing), `quiet` for an empty one on your own page. `stacked` on list pages and in the room: the title across the top, the count as a mono label, more room |
 | `Panel` | The landing's product panel: a rounded box on `surface` with a mono `label`. One thing at a time (a countdown, a checklist), never around a list. `enter` 0 to 2 rises it in after the header |
 | `Stage`, `StageHead` | The landing's story, always dark: the team room. `bleed` (default) makes it a band from edge to edge under the top bar; `StageHead` is the scene head, a line filling to `progress`, a `text-title` title and a mono label |
 | `SectionTitle` | A full-width title over a ruled list, on pages without a label column |
@@ -161,6 +161,7 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | `Pop` | A count that pops in when it changes |
 | `TabUnderline` | The sliding line under hand-built tabs (the top bar); `Tabs` has it already |
 | `Icon` | Every icon: a Lucide one, 16px, 1.5 stroke |
+| `Popover` | A small panel opened by pressing its button: an item's attachments, a skill's certificates |
 | `HoverCard` | A preview beside a link, on mouse hover or keyboard focus. People use `PersonLink` (app/(app)/person-link.tsx) for every name or avatar that goes to a profile |
 | `CommandPalette` | The ⌘K search |
 | `Kbd` | A key shown on what it presses. Only for shortcuts that exist; no single-letter ones |

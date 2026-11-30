@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 # Same order as CLAUDE.md. New migrations go at the end.
 MIGRATIONS=(
   schema opportunities contact teams profile portfolio connections-list auth notifications
-  goals experience-details people-requests opportunity-details awards length-limits public-read people-discover notification-limits participant-notes display-name own-images team-contact google-photos account-photos delete-account open-to-team languages team-invites shared-projects team-entries opportunity-engine team-edit admin daily-caps moderation leaving rejoin-block team-room team-ideas team-ideas-room build-again build-again-daily share-photos feedback locale
+  goals experience-details people-requests opportunity-details awards length-limits public-read people-discover notification-limits participant-notes display-name own-images team-contact google-photos account-photos delete-account open-to-team languages team-invites shared-projects team-entries opportunity-engine team-edit admin daily-caps moderation leaving rejoin-block team-room team-ideas team-ideas-room build-again build-again-daily share-photos feedback locale attachments
 )
 
 npx supabase start
@@ -40,6 +40,8 @@ eval "$(npx supabase status -o env 2>/dev/null | grep -E '^(API_URL|PUBLISHABLE_
   echo "AUTH_PROVIDERS=google,github,email"
   # Lets the app count visits (seed.local.sql has the same value; moderation.sql)
   echo "VISIT_SECRET=local-visit-secret"
+  # Lets the app attach files (seed.local.sql has the same value; attachments.sql)
+  echo "UPLOAD_SECRET=local-upload-secret"
   # "Fill from link" may read the e2e tests' sample pages (tests/e2e/fixtures), in development only
   echo "LINK_PREVIEW_FIXTURES=http://localhost:3102"
   # Tests report no errors to Sentry, even when .env.local has a DSN

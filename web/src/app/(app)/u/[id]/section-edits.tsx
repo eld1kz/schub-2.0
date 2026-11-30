@@ -7,6 +7,8 @@ import { ROLES } from "@/lib/roles";
 import { HOURS, LANGUAGES, WORK_MODES, workModeLabel } from "@/lib/languages";
 import { knownSkills } from "@/lib/skills";
 import type { Experience, Project } from "@/lib/portfolio";
+import { AttachPanel } from "../../attach";
+import type { Attachment, AttachmentTarget } from "@/lib/attachments";
 import { SkillPicker } from "../../profile/skill-picker";
 import { AwardFields, type AwardOptions } from "./award-fields";
 import { EditDialog } from "./edit-dialog";
@@ -51,6 +53,16 @@ function LinkField({ name, label, icon, defaultValue, placeholder }: { name: str
       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted">{icon}</span>
       <Input name={name} defaultValue={defaultValue} placeholder={placeholder} className="pl-8" />
     </label>
+  );
+}
+
+// An existing item's attachments, saved on their own
+function AttachGroup({ targetType, targetId, items }: { targetType: AttachmentTarget; targetId: string; items: Attachment[] }) {
+  const t = useTranslations("attach");
+  return (
+    <Group label={t("attachments")}>
+      <AttachPanel targetType={targetType} targetId={targetId} items={items} />
+    </Group>
   );
 }
 
@@ -188,7 +200,7 @@ export function ContactEdit({ contact, trigger }: { contact?: { telegram: string
 }
 
 // No `experience` adds a new entry
-export function ExperienceEdit({ experience: e, trigger }: { experience?: Experience; trigger: Trigger }) {
+export function ExperienceEdit({ experience: e, attachments = [], trigger }: { experience?: Experience; attachments?: Attachment[]; trigger: Trigger }) {
   const t = useTranslations("edit");
   return (
     <EditDialog
@@ -201,12 +213,13 @@ export function ExperienceEdit({ experience: e, trigger }: { experience?: Experi
       tall
     >
       <ExperienceFields experience={e} />
+      {e && <AttachGroup targetType="experience" targetId={e.id} items={attachments} />}
     </EditDialog>
   );
 }
 
 // No `award` adds a new one
-export function AwardEdit({ award: a, options, trigger }: { award?: Award; options: AwardOptions; trigger: Trigger }) {
+export function AwardEdit({ award: a, options, attachments = [], trigger }: { award?: Award; options: AwardOptions; attachments?: Attachment[]; trigger: Trigger }) {
   const t = useTranslations("edit");
   const root = useTranslations();
   return (
@@ -220,12 +233,13 @@ export function AwardEdit({ award: a, options, trigger }: { award?: Award; optio
       tall
     >
       <AwardFields award={a} {...options} />
+      {a && <AttachGroup targetType="award" targetId={a.id} items={attachments} />}
     </EditDialog>
   );
 }
 
 // No `project` adds a new one
-export function ProjectEdit({ project: p, trigger }: { project?: Project; trigger: Trigger }) {
+export function ProjectEdit({ project: p, attachments = [], trigger }: { project?: Project; attachments?: Attachment[]; trigger: Trigger }) {
   const t = useTranslations("edit");
   return (
     <EditDialog
@@ -262,6 +276,7 @@ export function ProjectEdit({ project: p, trigger }: { project?: Project; trigge
         <Field label={t("linkTo")}><Input name="url" defaultValue={p?.url} placeholder="https://" /></Field>
         <Field label={t("linkCode")}><Input name="repo_url" defaultValue={p?.repo_url} placeholder="https://github.com/..." /></Field>
       </Group>
+      {p && <AttachGroup targetType="project" targetId={p.id} items={attachments} />}
     </EditDialog>
   );
 }

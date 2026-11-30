@@ -89,6 +89,8 @@ describe("delete_my_account", () => {
     // An idea and a vote (supabase/team-ideas.sql)
     const idea = must(await service.from("team_ideas").insert({ team_id: team, author_id: owner.id, title: "Leaver's idea" }).select("id").single()).id;
     ok(await service.from("team_idea_votes").insert({ idea_id: idea, user_id: owner.id }));
+    // An attachment (supabase/attachments.sql)
+    ok(await owner.client.from("attachments").insert({ owner_id: owner.id, target_type: "entry", target_id: entry, kind: "link", title: "x", url: "https://example.com/x", visibility: "team" }));
     // Beta feedback (supabase/feedback.sql) stays, without its sender
     ok(await owner.client.from("feedback").insert({ type: "idea", message: "x", browser_id: crypto.randomUUID() }));
     // "Would you build with them again?" (supabase/build-again.sql), both ways
@@ -108,7 +110,7 @@ describe("delete_my_account", () => {
 
   it("leaves no row anywhere that references the user", async () => {
     const columns = userColumns();
-    expect(columns.length).toBeGreaterThanOrEqual(21);
+    expect(columns.length).toBeGreaterThanOrEqual(22);
     for (const col of columns) {
       const [table, column] = col.split(".");
       expect(Number(sql(`select count(*) from ${table} where ${column} = '${owner.id}'`)), col).toBe(0);

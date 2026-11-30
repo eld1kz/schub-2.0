@@ -10,6 +10,7 @@ import { awardColumns, byRank, formedOnSchub, type Award } from "@/lib/awards";
 import { storyLang, storyVersion } from "@/lib/story";
 import { previewDescription } from "@/lib/story-text";
 import { adminAccess } from "@/lib/admin";
+import { attachmentColumns, byTarget, type Attachment } from "@/lib/attachments";
 import { ReportLink } from "../../report-link";
 import { TeamView, type Application, type Team } from "./team-view";
 import { TeamTabs } from "./team-tabs";
@@ -60,6 +61,9 @@ export default async function TeamPage(props: PageProps<"/teams/[id]">) {
   const applications = (applicationRows.data ?? []) as unknown as Application[];
   // Hidden by an admin (supabase/admin.sql): only its owner, its members and admins still see it
   if (team.data.hidden_at && t.owner_id !== userId && !applications.some((a) => a.user_id === userId && a.status === "accepted") && (await adminAccess()).access !== "admin") notFound();
+  // The team's own attachments on its entries
+  const onTeam = !isGuest && (t.owner_id === userId || applications.some((a) => a.user_id === userId && a.status === "accepted"));
+  const attached = onTeam ? (await supabase.from("attachments").select(attachmentColumns).eq("target_type", "entry").in("target_id", t.team_entries.map((e) => e.id)).order("created_at")).data : null;
   const version = storyVersion({ ...(t), team_applications: applications });
   const suggestions = t.owner_id === userId && !isGuest ? await inviteCandidates(supabase, t, applications, connections) : {};
   const sharedProject = (project.data as unknown as SharedProject | null) ?? null;
@@ -85,6 +89,7 @@ export default async function TeamPage(props: PageProps<"/teams/[id]">) {
       team={t}
       pickedRole={typeof role === "string" ? role : undefined}
       applications={applications}
+      attachments={onTeam ? byTarget((attached ?? []) as Attachment[], "entry") : undefined}
       userId={userId}
       isGuest={isGuest}
       connections={connections}

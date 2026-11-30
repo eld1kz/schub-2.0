@@ -8,7 +8,7 @@ export function Timeline({ children }: { children: ReactNode }) {
 
 // One entry: the period in mono, the title, a line of details, an optional description and chips. `current` fills
 // the dot with the accent. `edit`: the owner's pencil, shown on hover or keyboard focus (touch screens always).
-export function TimelineEntry({ period, title, meta, description, chips = [], current = false, edit }: {
+export function TimelineEntry({ period, title, meta, description, chips = [], current = false, edit, foot }: {
   period: ReactNode;
   title: ReactNode;
   meta?: ReactNode;
@@ -16,6 +16,8 @@ export function TimelineEntry({ period, title, meta, description, chips = [], cu
   chips?: string[];
   current?: boolean;
   edit?: ReactNode;
+  // Under everything else
+  foot?: ReactNode;
 }) {
   return (
     <article className="group relative flex flex-col gap-0.5 pb-6 pl-6 last:pb-0 sm:gap-1 sm:pb-8 sm:pl-8">
@@ -36,6 +38,7 @@ export function TimelineEntry({ period, title, meta, description, chips = [], cu
           {chips.map((s) => <Chip key={s}>{s}</Chip>)}
         </ChipList>
       )}
+      {foot && <div className="mt-1">{foot}</div>}
     </article>
   );
 }

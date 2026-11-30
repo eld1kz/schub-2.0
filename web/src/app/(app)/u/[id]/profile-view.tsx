@@ -6,6 +6,9 @@ import { mediaUrl, webLink, type Experience, type Project } from "@/lib/portfoli
 import { byRank, type Award } from "@/lib/awards";
 import { skillEvidence } from "@/lib/skills";
 import { workStyleLine } from "@/lib/languages";
+import { byTarget, type Attachment } from "@/lib/attachments";
+import { Attachments } from "../../attachments";
+import { AddSkill } from "./add-skill";
 import { ProfileCompletion } from "../../profile/completion";
 import { About } from "./about";
 import type { AwardOptions } from "./award-fields";
@@ -70,6 +73,8 @@ type Props = {
   // Teammates who would build with them again; null below 2
   buildAgain: number | null;
   experiences: Experience[];
+  // The ones the viewer may see on this profile's skills and items (lib/attachments.ts)
+  attachments: Attachment[];
   // `built`: the title of what the team built, when it's on this profile
   teams: { id: string; title: string; role: string; built?: string }[];
   events: { id: string; title: string }[];
@@ -98,7 +103,7 @@ function OwnerBanner({ id, preview }: { id: string; preview: boolean }) {
 }
 
 // `award` is the best award linked to this project; it takes the place of the typed-in result
-function ProjectItem({ project: p, award, edit }: { project: Project; award?: Award; edit?: ReactNode }) {
+function ProjectItem({ project: p, award, edit, attachments }: { project: Project; award?: Award; edit?: ReactNode; attachments?: Attachment[] }) {
   const t = useTranslations("profile");
   const root = useTranslations();
   const image = mediaUrl(p.image_url);
@@ -141,6 +146,7 @@ function ProjectItem({ project: p, award, edit }: { project: Project; award?: Aw
           )}
         </div>
       )}
+      <Attachments items={attachments} />
     </article>
   );
 }
@@ -160,7 +166,7 @@ function ConnectionStack({ people }: { people: Connection[] }) {
   );
 }
 
-export function ProfileView({ id, profile: p, canEdit, owner, action, contact, projects, awards, pendingAwards, awardOptions, sharedProjects, pendingShared, buildAgain, experiences, teams, events, ideas, connections, suggestions, report }: Props) {
+export function ProfileView({ id, profile: p, canEdit, owner, action, contact, projects, awards, pendingAwards, awardOptions, sharedProjects, pendingShared, buildAgain, experiences, attachments, teams, events, ideas, connections, suggestions, report }: Props) {
   const t = useTranslations("profile");
   const root = useTranslations();
   const links = [
@@ -170,7 +176,10 @@ export function ProfileView({ id, profile: p, canEdit, owner, action, contact, p
   ].flatMap((l) => (l.href ? [{ ...l, href: l.href }] : []));
   const workStyle = workStyleLine(p, root);
   const education = [p.university, p.graduation_year ? t("classOf", { year: String(p.graduation_year) }) : ""].filter(Boolean).join(" · ");
-  const skillGroups = skillEvidence(p.skills, projects, experiences, root);
+  const certificates = byTarget(attachments, "skill");
+  const skillGroups = skillEvidence(p.skills, projects, experiences, root, Object.keys(certificates));
+  const onExperience = byTarget(attachments, "experience");
+  const onProject = byTarget(attachments, "project");
   const hasInterests = p.interests.length > 0 || p.goals.length > 0 || p.looking_for.length > 0;
   const hasContact = Boolean(contact?.telegram || contact?.email);
   const names = (list: string, values: string[]) => values.map((v) => label(root, list, v)).join(", ");
@@ -254,7 +263,7 @@ export function ProfileView({ id, profile: p, canEdit, owner, action, contact, p
               {experiences.length > 0 ? (
                 <Timeline>
                   {experiences.map((e) => (
-                    <ExperienceEntry key={e.id} experience={e} edit={canEdit && <ExperienceEdit experience={e} trigger="edit" />} />
+                    <ExperienceEntry key={e.id} experience={e} attachments={onExperience[e.id]} edit={canEdit && <ExperienceEdit experience={e} attachments={onExperience[e.id]} trigger="edit" />} />
                   ))}
                 </Timeline>
               ) : (
@@ -265,12 +274,12 @@ export function ProfileView({ id, profile: p, canEdit, owner, action, contact, p
             </Section>
           )}
 
-          <AwardsSection awards={awards} profileId={id} canEdit={canEdit} options={awardOptions} />
+          <AwardsSection awards={awards} profileId={id} canEdit={canEdit} options={awardOptions} attachments={byTarget(attachments, "award")} />
 
           {(skillGroups.length > 0 || canEdit) && (
-            <Section title={t("skills")} quiet={skillGroups.length === 0} owner={canEdit} editOnHover edit={canEdit && skillGroups.length > 0 && <SkillsEdit skills={p.skills} trigger="edit" />}>
+            <Section title={t("skills")} quiet={skillGroups.length === 0} owner={canEdit} editOnHover edit={canEdit && skillGroups.length > 0 && <SkillsEdit skills={p.skills} trigger="edit" />} beside={canEdit && <AddSkill />}>
               {skillGroups.length > 0 ? (
-                <SkillRows groups={skillGroups} />
+                <SkillRows groups={skillGroups} certificates={certificates} own={canEdit} />
               ) : (
                 <EmptyState icon={Wrench} action={<SkillsEdit skills={[]} trigger="button" />}>
                   {t("skillsEmpty")}
@@ -306,7 +315,7 @@ export function ProfileView({ id, profile: p, canEdit, owner, action, contact, p
               {projectCount > 0 ? (
                 <div className="flex flex-col">
                   {projects.map((project) => (
-                    <ProjectItem key={project.id} project={project} award={projectAward(project.id)} edit={canEdit && <ProjectEdit project={project} trigger="edit" />} />
+                    <ProjectItem key={project.id} project={project} award={projectAward(project.id)} attachments={onProject[project.id]} edit={canEdit && <ProjectEdit project={project} attachments={onProject[project.id]} trigger="edit" />} />
                   ))}
                   {sharedProjects.map(({ project: s, hidden }) => (
                     <article key={s.id} id={`shared-${s.id}`} className={`border-b border-border pb-6 [&+&]:pt-6 sm:[&+&]:pt-6 ${hidden ? "opacity-60" : ""}`}>

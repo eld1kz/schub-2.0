@@ -28,6 +28,8 @@ import { LOCALE_COOKIE, isLocale, localeCookie } from "@/i18n/locale";
 import { getTranslations } from "next-intl/server";
 import type { Messages } from "next-intl";
 import { dbError } from "@/lib/db-errors";
+import { ATTACHMENT_TITLE_MAX, FILE_MAX, FILE_TYPES, STORED_MAX, VISIBILITIES, fileType, isAttachmentTarget, type FileType } from "@/lib/attachments";
+import { createHash, randomUUID } from "node:crypto";
 
 // What a form shows when an action refuses, in the reader's language
 const say = async (key: keyof Messages["errors"], values?: Record<string, number>) => (await getTranslations("errors"))(key, values);
@@ -159,6 +161,19 @@ async function removeImage(supabase: Supabase, userId: string, url: string | nul
   if (path?.startsWith(`${userId}/`)) await supabase.storage.from("media").remove([path]);
 }
 
+// Deletes the files of attachment rows you deleted, or whose item you deleted: the database lists them
+// (supabase/attachments.sql). One that fails is still listed for next time.
+async function removeTrashedFiles(supabase: Supabase) {
+  for (let page = 0; page < 50; page++) {
+    const { data } = await supabase.from("attachment_trash").select("path").limit(100);
+    if (!data?.length) return;
+    const paths = data.map((f) => f.path as string);
+    const { error } = await supabase.storage.from("attachments").remove(paths);
+    if (error) return console.error("removeTrashedFiles failed", error.message);
+    await supabase.from("attachment_trash").delete().in("path", paths);
+  }
+}
+
 export type DeleteAccountState = { error?: string };
 
 // Deletes your account for good (supabase/delete-account.sql has what happens to each table), then signs out
@@ -186,19 +201,29 @@ export async function deleteAccount(_prev: DeleteAccountState, formData: FormDat
     if (clearError) return fail("clearing project images", clearError);
   }
 
-  const bucket = supabase.storage.from("media");
-  // A page of files at a time, until the folder is empty (bounded, in case a listing never empties)
-  for (let page = 0; page < 50; page++) {
-    const { data: files, error } = await bucket.list(userId, { limit: 100 });
-    if (error) return fail("listing files", error);
-    if (!files?.length) break;
-    const { error: removeError } = await bucket.remove(files.map((f) => `${userId}/${f.name}`));
-    if (removeError) return fail("removing files", removeError);
+  // A file an attachment points at can't be deleted, so the rows go first (supabase/attachments.sql)
+  const { error: rowsError } = await supabase.from("attachments").delete().eq("owner_id", userId);
+  if (rowsError) return fail("deleting attachments", rowsError);
+  await removeTrashedFiles(supabase);
+
+  for (const name of ["media", "attachments"]) {
+    const bucket = supabase.storage.from(name);
+    // A page of files at a time, until the folder is empty (bounded, in case a listing never empties)
+    for (let page = 0; page < 50; page++) {
+      const { data: files, error } = await bucket.list(userId, { limit: 100 });
+      if (error) return fail("listing files", error);
+      if (!files?.length) break;
+      const { error: removeError } = await bucket.remove(files.map((f) => `${userId}/${f.name}`));
+      if (removeError) return fail("removing files", removeError);
+    }
   }
 
   const { error } = await supabase.rpc("delete_my_account");
   // The function's own refusals are written for people; anything else isn't
   if (error) return error.code === "P0001" ? { error: await fromDb(error.message) } : fail("delete_my_account", error);
+
+  // Other people's files on teams that went with the account
+  await removeTrashedFiles(supabase);
 
   // The account is gone, so only this browser's session is left to clear
   await supabase.auth.signOut({ scope: "local" });
@@ -264,7 +289,104 @@ export async function saveAbout(formData: FormData): Promise<SaveResult> {
 
 export async function saveSkills(formData: FormData): Promise<SaveResult> {
   // Only skills from the fixed list are kept
-  return updateMyProfile({ skills: knownSkills(formData.getAll("skills")) });
+  const result = await updateMyProfile({ skills: knownSkills(formData.getAll("skills")) });
+  // A removed skill's certificates went with it
+  if (!result.error) await removeTrashedFiles((await requireMember()).supabase);
+  return result;
+}
+
+// "+ Add skill": one from the fixed list. Returns the spelling it's saved under, which its certificates use.
+export async function addSkill(name: string): Promise<SaveResult & { skill?: string }> {
+  const { supabase, userId } = await requireMember();
+  const [skill] = knownSkills([name]);
+  if (!skill) return { error: await say("chooseSkill"), field: "skill" };
+  const { data } = await supabase.from("profiles").select("skills").eq("id", userId).single();
+  if (!data) return { error: await say("saveFields") };
+  const skills = data.skills as string[];
+  const saved = skills.find((s) => s.toLowerCase() === skill.toLowerCase());
+  if (saved) return { skill: saved };
+  const result = await updateMyProfile({ skills: [...skills, skill] });
+  return result.error ? result : { skill };
+}
+
+// Attachments (supabase/attachments.sql): the database decides what you may attach to and who sees it
+
+export type AttachmentMeta = { title: string; issuer: string; year: string; visibility: string };
+
+async function attachmentFields(type: string, meta: AttachmentMeta) {
+  const title = String(meta.title).trim().slice(0, ATTACHMENT_TITLE_MAX);
+  const year = String(meta.year).trim();
+  if (!isAttachmentTarget(type)) return { error: await say("attachFailed") };
+  if (!title) return { error: await say("attachName") };
+  if (year && !(/^\d{4}$/.test(year) && Number(year) >= 1950 && Number(year) <= 2100)) return { error: await say("attachYear") };
+  const visibility = type === "entry" ? "team" : (VISIBILITIES.find((v) => v === meta.visibility) ?? "private");
+  return { fields: { title, issuer: String(meta.issuer).trim().slice(0, ATTACHMENT_TITLE_MAX), year: year ? Number(year) : null, visibility } };
+}
+
+export async function addAttachmentLink(type: string, targetId: string, meta: AttachmentMeta & { url: string }): Promise<SaveResult> {
+  const { supabase, userId } = await requireMember();
+  const url = toLink(String(meta.url));
+  if (!url || url.length > 2000) return { error: await say("webLink") };
+  const checked = await attachmentFields(type, { ...meta, title: String(meta.title).trim() || new URL(url).hostname });
+  if (!checked.fields) return { error: checked.error };
+  const { error } = await supabase.from("attachments").insert({ ...checked.fields, owner_id: userId, target_type: type, target_id: targetId, kind: "link", url });
+  return error ? { error: await say("attachFailed") } : roomSaved();
+}
+
+// Where the browser sends the file: your own folder, once. finishAttachmentUpload then checks it.
+export async function startAttachmentUpload(type: string, targetId: string, extension: FileType, size: number): Promise<SaveResult & { path?: string; token?: string }> {
+  const { supabase, userId } = await requireMember();
+  if (!Object.hasOwn(FILE_TYPES, extension)) return { error: await say("fileWrong") };
+  if (!(size > 0 && size <= FILE_MAX)) return { error: await say("fileTooBig") };
+  const [allowed, stored] = await Promise.all([
+    supabase.rpc("can_attach", { kind: type, target: targetId }),
+    supabase.from("attachments").select("size").eq("owner_id", userId),
+  ]);
+  if (!allowed.data) return { error: await say("attachFailed") };
+  if ((stored.data ?? []).reduce((sum, f) => sum + (f.size as number), size) > STORED_MAX) return { error: await say("storageFull") };
+  const { data, error } = await supabase.storage.from("attachments").createSignedUploadUrl(`${userId}/${randomUUID()}.${extension}`);
+  return error || !data ? { error: await say("attachFailed") } : { path: data.path, token: data.token };
+}
+
+// Looks at the uploaded bytes and records the file. Only this server can (UPLOAD_SECRET), and a file that isn't
+// recorded is seen by nobody else and removed here.
+export async function finishAttachmentUpload(type: string, targetId: string, path: string, meta: AttachmentMeta): Promise<SaveResult> {
+  const { supabase, userId } = await requireMember();
+  if (!String(path).startsWith(`${userId}/`)) return { error: await say("attachFailed") };
+  const bucket = supabase.storage.from("attachments");
+  const refuse = async (error: string) => {
+    await bucket.remove([path]);
+    return { error };
+  };
+  const checked = await attachmentFields(type, meta);
+  if (!checked.fields) return refuse(checked.error);
+  const { data: file } = await bucket.download(path);
+  if (!file) return refuse(await say("attachFailed"));
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const found = fileType(bytes);
+  if (!found || !path.endsWith(`.${found}`)) return refuse(await say("fileWrong"));
+  const { error } = await supabase.rpc("attach_file", {
+    secret: process.env.UPLOAD_SECRET ?? "",
+    target_type: type,
+    target_id: targetId,
+    path,
+    etag: `"${createHash("md5").update(bytes).digest("hex")}"`,
+    ...checked.fields,
+  });
+  if (error) {
+    console.error("finishAttachmentUpload failed", error.message);
+    // The quota's refusal is written for people
+    return refuse(error.code === "P0001" ? await fromDb(error.message) : await say("attachFailed"));
+  }
+  return roomSaved();
+}
+
+export async function removeAttachment(id: string): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const { data } = await supabase.from("attachments").delete().eq("id", id).select("id");
+  if (!data?.length) return { error: await say("attachRemoveFailed") };
+  await removeTrashedFiles(supabase);
+  return roomSaved();
 }
 
 export async function saveInterests(formData: FormData): Promise<SaveResult> {
@@ -358,6 +480,7 @@ export async function deleteProject(id: string): Promise<SaveResult> {
   const { data: deleted, error } = await supabase.from("projects").delete().eq("id", id).eq("user_id", userId).select("image_url").maybeSingle();
   if (error) return { error: await say("projectDeleteFailed") };
   await removeImage(supabase, userId, deleted?.image_url);
+  await removeTrashedFiles(supabase);
   revalidatePath("/", "layout");
   return {};
 }
@@ -399,6 +522,7 @@ export async function deleteExperience(id: string): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const { error } = await supabase.from("experiences").delete().eq("id", id).eq("user_id", userId);
   if (error) return { error: await say("deleteFailed") };
+  await removeTrashedFiles(supabase);
   revalidatePath("/", "layout");
   return {};
 }
@@ -490,6 +614,7 @@ export async function deleteAward(id: string): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const { error } = await supabase.from("awards").delete().eq("id", id).eq("user_id", userId);
   if (error) return { error: await say("awardDeleteFailed") };
+  await removeTrashedFiles(supabase);
   revalidatePath("/", "layout");
   return {};
 }
@@ -1013,6 +1138,7 @@ export async function deleteTeam(id: string) {
   const { data: project } = await supabase.from("team_projects").select("image_url").eq("team_id", id).maybeSingle();
   const { data: deleted } = await supabase.from("teams").delete().eq("id", id).select("id");
   if (deleted?.length) await removeImage(supabase, userId, project?.image_url);
+  await removeTrashedFiles(supabase);
   revalidatePath("/", "layout");
   redirect("/teams");
 }

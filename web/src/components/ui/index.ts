@@ -18,6 +18,7 @@ export { Kbd } from "./kbd";
 export { LanguageSwitch } from "./language-switch";
 export { MonoLabel } from "./mono-label";
 export { PageHeader } from "./page-header";
+export { Popover } from "./popover";
 export { Pop } from "./pop";
 export { Row, RowMark, linkedRowClass } from "./row";
 export { RowKeys } from "./row-keys";
