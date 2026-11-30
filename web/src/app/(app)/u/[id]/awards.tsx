@@ -9,6 +9,8 @@ import { formatMonth, webLink } from "@/lib/portfolio";
 import type { AwardOptions } from "./award-fields";
 import { RemoveMeButton } from "./remove-me-button";
 import { AwardEdit } from "./section-edits";
+import type { Attachment } from "@/lib/attachments";
+import { Attachments } from "../../attachments";
 import { Avatar, EmptyState, MonoLabel, Section, SubmitButton, Icon } from "@/components/ui";
 import { PersonLink } from "../../person-link";
 import { useLocale, useTranslations } from "next-intl";
@@ -65,7 +67,7 @@ function PeopleStack({ people }: { people: AwardPerson[] }) {
 }
 
 // One award on the profile of `profileId`: their own, or one they confirmed as a teammate ("with Hana")
-export function AwardItem({ award: a, profileId, edit, waiting }: { award: Award; profileId: string; edit?: ReactNode; waiting: number }) {
+export function AwardItem({ award: a, profileId, edit, waiting, attachments = [] }: { award: Award; profileId: string; edit?: ReactNode; waiting: number; attachments?: Attachment[] }) {
   const t = useTranslations("awards");
   const root = useTranslations();
   const locale = useLocale();
@@ -101,6 +103,7 @@ export function AwardItem({ award: a, profileId, edit, waiting }: { award: Award
           {proof && <a href={proof} target="_blank" rel="noreferrer" className={outLink}>{t("proof")}</a>}
         </div>
       )}
+      <Attachments items={attachments} />
       <TrustLabels award={a} className="mt-1" />
       {waiting > 0 && <p className="text-meta text-muted">{t("waiting", { n: waiting })}</p>}
     </article>
@@ -108,7 +111,7 @@ export function AwardItem({ award: a, profileId, edit, waiting }: { award: Award
 }
 
 // The Awards section: your own awards and the ones you confirmed as a teammate, newest first
-export function AwardsSection({ awards, profileId, canEdit, options }: { awards: Award[]; profileId: string; canEdit: boolean; options: AwardOptions }) {
+export function AwardsSection({ awards, profileId, canEdit, options, attachments }: { awards: Award[]; profileId: string; canEdit: boolean; options: AwardOptions; attachments: Record<string, Attachment[]> }) {
   const t = useTranslations("awards");
   if (awards.length === 0 && !canEdit) return null;
   return (
@@ -117,9 +120,9 @@ export function AwardsSection({ awards, profileId, canEdit, options }: { awards:
         <div className="flex flex-col">
           {awards.map((a) => {
             const own = a.user_id === profileId;
-            const edit = canEdit && (own ? <AwardEdit award={a} options={options} trigger="edit" /> : <RemoveMeButton action={answerAwardTag.bind(null, a.id, "declined")} />);
+            const edit = canEdit && (own ? <AwardEdit award={a} options={options} attachments={attachments[a.id]} trigger="edit" /> : <RemoveMeButton action={answerAwardTag.bind(null, a.id, "declined")} />);
             const waiting = canEdit && own ? a.award_teammates.filter((t) => t.status === "pending").length : 0;
-            return <AwardItem key={a.id} award={a} profileId={profileId} edit={edit} waiting={waiting} />;
+            return <AwardItem key={a.id} award={a} profileId={profileId} edit={edit} waiting={waiting} attachments={attachments[a.id]} />;
           })}
         </div>
       ) : (

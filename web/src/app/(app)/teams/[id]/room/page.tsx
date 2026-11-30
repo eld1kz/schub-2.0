@@ -18,6 +18,9 @@ import { Kickoff, type KickoffCard } from "./kickoff";
 import { Links, type TeamLink } from "./links";
 import { RoomLive } from "./live";
 import { ProjectDialog } from "./project-dialog";
+import { attachmentColumns, type Attachment } from "@/lib/attachments";
+import { AttachmentList } from "../../../attachments";
+import { AttachDialog } from "../../../attach";
 import { getLocale, getTranslations } from "next-intl/server";
 
 export const instant = false;
@@ -84,13 +87,15 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
     );
   }
 
-  const [memberRows, taskRows, links, kickoff, checkins] = await Promise.all([
+  const [memberRows, taskRows, links, kickoff, checkins, attached] = await Promise.all([
     supabase.from("entry_members").select("user_id, left_at, person:profiles(name)").eq("entry_id", room.id).order("joined_at"),
     supabase.from("room_tasks").select("id, title, done, assignee, position, source, template_key, removed").eq("entry_id", room.id).order("created_at"),
     supabase.from("team_links").select("id, title, url").eq("team_id", id).order("created_at"),
     supabase.from("room_kickoffs").select("decider_id, chat_url, next_meeting_at").eq("entry_id", room.id).maybeSingle(),
     supabase.from("checkins").select("id, user_id, day, done, next, stuck, person:profiles(name, avatar_url, open_to_collaborate)").eq("entry_id", room.id).order("day", { ascending: false }).order("created_at", { ascending: false }).limit(FEED),
+    supabase.from("attachments").select(attachmentColumns).eq("target_type", "entry").eq("target_id", room.id).order("created_at"),
   ]);
+  const files = (attached.data ?? []) as Attachment[];
   const people = ((memberRows.data ?? []) as unknown as { user_id: string; left_at: string | null; person: { name: string } | null }[]).map((m) => ({
     id: m.user_id,
     name: m.user_id === userId ? t("room.you") : m.person?.name || t("common.unnamed"),
@@ -183,6 +188,16 @@ export default async function RoomPage(props: PageProps<"/teams/[id]/room">) {
         {ideas && <Ideas teamId={id} ideas={(ideas.data ?? []) as unknown as Idea[]} userId={userId} isOwner={isOwner} />}
 
         {onTeam && <Links teamId={id} links={(links.data ?? []) as TeamLink[]} />}
+
+        {/* The entry's attachments: the team page shows the same ones */}
+        {onTeam && (
+          <Section stacked id="files" title={t("attach.attachments")} count={files.length}>
+            <div className="flex flex-col items-start gap-4">
+              {files.length > 0 ? <AttachmentList items={files} /> : <p className="text-base text-ink2">{t("attach.teamOnly")}</p>}
+              <AttachDialog key={room.id} name={title} targetType="entry" targetId={room.id} items={files} onlyOwner={isOwner ? undefined : userId} />
+            </div>
+          </Section>
+        )}
 
         <Section stacked id="checkins" title={t("room.checkins")}>
           <Panel enter={2}>

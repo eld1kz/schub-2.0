@@ -20,6 +20,11 @@ describe("skillEvidence", () => {
     ]);
   });
 
+  it("says which skills are certified", () => {
+    const [frontend] = skillEvidence(["React", "Vue"], projects, [], tEn, ["React", "Vue"]);
+    expect(frontend.skills.map((s) => s.uses)).toEqual(["3 projects · certified", "certified"]);
+  });
+
   it("marks nothing as top when no skill is used anywhere", () => {
     const [frontend] = skillEvidence(["React", "Vue"], [], [], tEn);
     expect(frontend.skills.every((s) => !s.top && s.uses === "")).toBe(true);

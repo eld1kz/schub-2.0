@@ -3,6 +3,8 @@ import { formatPeriod, type Experience } from "@/lib/portfolio";
 import { today } from "@/lib/opportunities";
 import { Chip, ChipList, MonoLabel, TimelineEntry } from "@/components/ui";
 import { useLocale, useTranslations } from "next-intl";
+import type { Attachment } from "@/lib/attachments";
+import { Attachments, CertifiedSkill } from "../../attachments";
 import { label } from "@/i18n/t";
 
 // The profile's own pieces, built from src/components/ui
@@ -32,7 +34,8 @@ export function KeyValue({ label, children }: { label: string; children: ReactNo
 }
 
 // Skills by category, spaced like timeline entries: a mono caps label, then the skills with where each is used
-export function SkillRows({ groups }: { groups: { name: string; skills: { name: string; uses: string; top: boolean }[] }[] }) {
+// `certificates`: by skill; a skill with one opens them. `own`: yours, so they can be removed there.
+export function SkillRows({ groups, certificates = {}, own = false }: { groups: { name: string; skills: { name: string; uses: string; top: boolean }[] }[]; certificates?: Record<string, Attachment[]>; own?: boolean }) {
   const t = useTranslations();
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
@@ -40,12 +43,19 @@ export function SkillRows({ groups }: { groups: { name: string; skills: { name: 
         <div key={g.name} className="flex flex-col gap-2">
           <MonoLabel className="sm:text-meta">{label(t, "skillGroups", g.name)}</MonoLabel>
           <ChipList className="gap-2">
-            {g.skills.map((s) => (
-              <Chip key={s.name} size="md" className={s.top ? "font-medium" : ""}>
-                {label(t, "skills", s.name)}
-                {s.uses && <span className="ml-2 text-meta font-normal text-muted">{s.uses}</span>}
-              </Chip>
-            ))}
+            {g.skills.map((s) => {
+              const text = (
+                <>
+                  {label(t, "skills", s.name)}
+                  {s.uses && <span className="ml-2 text-meta font-normal text-muted">{s.uses}</span>}
+                </>
+              );
+              return (
+                <Chip key={s.name} size="md" className={s.top ? "font-medium" : ""}>
+                  {certificates[s.name] ? <CertifiedSkill skill={label(t, "skills", s.name)} items={certificates[s.name]} own={own}>{text}</CertifiedSkill> : text}
+                </Chip>
+              );
+            })}
           </ChipList>
         </div>
       ))}
@@ -54,7 +64,7 @@ export function SkillRows({ groups }: { groups: { name: string; skills: { name: 
 }
 
 // One Experience entry on the timeline; current roles fill the dot with the accent. `edit`: the owner's pencil
-export function ExperienceEntry({ experience: e, edit }: { experience: Omit<Experience, "id">; edit?: ReactNode }) {
+export function ExperienceEntry({ experience: e, edit, attachments }: { experience: Omit<Experience, "id">; edit?: ReactNode; attachments?: Attachment[] }) {
   const t = useTranslations();
   const locale = useLocale();
   return (
@@ -66,6 +76,7 @@ export function ExperienceEntry({ experience: e, edit }: { experience: Omit<Expe
       chips={e.skills.map((s) => label(t, "skills", s))}
       current={!e.end_date}
       edit={edit}
+      foot={attachments && <Attachments items={attachments} />}
     />
   );
 }

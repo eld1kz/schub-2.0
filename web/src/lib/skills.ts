@@ -33,7 +33,8 @@ type WithSkills = { skills: string[] };
 
 // The profile's skill groups with where each skill is used: "3 projects · 1 role", from the skills on their
 // projects and experience entries. In each group, used skills come first, most used first; the top 3 overall are `top`.
-export function skillEvidence(skills: string[], projects: WithSkills[], roles: WithSkills[], t: T) {
+// `certified`: the skills with a certificate the viewer can see.
+export function skillEvidence(skills: string[], projects: WithSkills[], roles: WithSkills[], t: T, certified: string[] = []) {
   const uses = (items: WithSkills[], skill: string) =>
     items.filter((i) => i.skills.some((s) => s.toLowerCase() === skill.toLowerCase())).length;
   const counted = new Map(skills.map((s) => [s, { projects: uses(projects, s), roles: uses(roles, s) }]));
@@ -43,7 +44,7 @@ export function skillEvidence(skills: string[], projects: WithSkills[], roles: W
     name: g.name,
     skills: [...g.skills].sort((a, b) => total(b) - total(a)).map((s) => {
       const c = counted.get(s) ?? { projects: 0, roles: 0 };
-      const label = [c.projects && t("profile.projectCount", { n: c.projects }), c.roles && t("profile.roleCount", { n: c.roles })].filter(Boolean).join(" · ");
+      const label = [c.projects && t("profile.projectCount", { n: c.projects }), c.roles && t("profile.roleCount", { n: c.roles }), certified.includes(s) && t("profile.certified")].filter(Boolean).join(" · ");
       return { name: s, uses: label, top: top.has(s) };
     }),
   }));

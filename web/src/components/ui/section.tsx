@@ -6,13 +6,15 @@ export function Count({ n }: { n?: number }) {
   return n === undefined ? null : <span className="ml-1.5 font-normal text-muted">{n}</span>;
 }
 
+const hoverOnly = "transition-opacity [@media(hover:hover)]:opacity-0 group-focus-within/section:opacity-100 group-hover/section:opacity-100";
+
 // A section with its title in a fixed label column, ruled off from the one above (DESIGN.md). The structure comes
 // from alignment, not cards: from sm up the title sits in a 152px column; with `owner` there's a third column for
 // the pencil (`edit`). On phones the title sits above and the pencil at the top right.
 // `stacked`: the landing page's scene head: a larger title across the top with the count as a
 // mono label on the right, `add` and `edit` beside it, the content under it with more room. For list pages; profile,
 // team page and settings keep the label column. The first one in its parent has no rule (the tabs above have one).
-export function Section({ id, title, quiet = false, count, add, edit, editOnHover = false, owner = false, stacked = false, children }: {
+export function Section({ id, title, quiet = false, count, add, edit, beside, editOnHover = false, owner = false, stacked = false, children }: {
   // For links to the section, like "#awards"
   id?: string;
   title: string;
@@ -22,6 +24,8 @@ export function Section({ id, title, quiet = false, count, add, edit, editOnHove
   // "+ Add" under the title
   add?: ReactNode;
   edit?: ReactNode;
+  // A button next to the pencil, always showing (not on `stacked`)
+  beside?: ReactNode;
   // The pencil shows on hover or keyboard focus (touch screens always show it)
   editOnHover?: boolean;
   owner?: boolean;
@@ -57,10 +61,14 @@ export function Section({ id, title, quiet = false, count, add, edit, editOnHove
         {add}
       </div>
       <div className="min-w-0">{children}</div>
-      {edit && (
-        <div className={`absolute top-4 right-0 sm:static sm:-mt-1.5 ${editOnHover ? "transition-opacity [@media(hover:hover)]:opacity-0 group-focus-within/section:opacity-100 group-hover/section:opacity-100" : ""}`}>
-          {edit}
+      {beside ? (
+        // Overflows the pencil's column to the left, just above where the content's second line starts
+        <div className="absolute top-4 right-0 flex items-center justify-end gap-2 self-start sm:static sm:-mt-3">
+          {beside}
+          {edit && <div className={editOnHover ? hoverOnly : ""}>{edit}</div>}
         </div>
+      ) : (
+        edit && <div className={`absolute top-4 right-0 sm:static sm:-mt-1.5 ${editOnHover ? hoverOnly : ""}`}>{edit}</div>
       )}
     </section>
   );
