@@ -1,3 +1,4 @@
+import { tEn } from "@/i18n/testing";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HOURS, knownLanguages, LANGUAGES, oneOf, suitedModes, WORK_MODES, workStyleLine } from "./languages";
@@ -30,9 +31,9 @@ describe("suitedModes", () => {
 
 describe("workStyleLine", () => {
   it("joins whatever is set", () => {
-    expect(workStyleLine({ languages: ["Korean", "English"], hours_per_week: "10-20", work_mode: "Remote", city: " Seoul " })).toBe("Korean, English · 10-20 h/week · Remote · Seoul");
-    expect(workStyleLine({ languages: [], hours_per_week: "", work_mode: "", city: "" })).toBe("");
-    expect(workStyleLine({ languages: ["Korean"], hours_per_week: "", work_mode: "Either", city: "" })).toBe("Korean · In person or remote");
+    expect(workStyleLine({ languages: ["Korean", "English"], hours_per_week: "10-20", work_mode: "Remote", city: " Seoul " }, tEn)).toBe("Korean, English · 10-20 h/week · Remote · Seoul");
+    expect(workStyleLine({ languages: [], hours_per_week: "", work_mode: "", city: "" }, tEn)).toBe("");
+    expect(workStyleLine({ languages: ["Korean"], hours_per_week: "", work_mode: "Either", city: "" }, tEn)).toBe("Korean · In person or remote");
   });
 });
 

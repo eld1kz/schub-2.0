@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { useState } from "react";
 import { PersonRow } from "../person-row";
 import { Input, Icon, Button, EmptyState } from "@/components/ui";
+import { useTranslations } from "next-intl";
 
 export type ConnectionItem = { id: string; name: string; headline: string; avatar_url: string; open: boolean; telegram: string; email: string; awarded: boolean };
 
@@ -11,6 +12,7 @@ const contactLink = "text-meta font-medium text-accent hover:underline";
 
 // Everyone you're connected with, filtered by name as you type
 export function ConnectionList({ people }: { people: ConnectionItem[] }) {
+  const t = useTranslations("people");
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = q ? people.filter((p) => p.name.toLowerCase().includes(q)) : people;
@@ -24,15 +26,15 @@ export function ConnectionList({ people }: { people: ConnectionItem[] }) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search your connections"
-          aria-label="Search your connections by name"
+          placeholder={t("search")}
+          aria-label={t("searchLabel")}
           className="pl-8"
         />
       </div>
 
       {shown.length === 0 ? (
-        <EmptyState icon={Search} action={<Button type="button" variant="secondary" size="sm" onClick={() => setQuery("")}>Show everyone</Button>}>
-          No connections named &ldquo;{query.trim()}&rdquo;.
+        <EmptyState icon={Search} action={<Button type="button" variant="secondary" size="sm" onClick={() => setQuery("")}>{t("showAll")}</Button>}>
+          {t("noneNamed", { query: query.trim() })}
         </EmptyState>
       ) : (
         <div className="flex flex-col">

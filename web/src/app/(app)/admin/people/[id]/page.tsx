@@ -5,6 +5,8 @@ import { adminHide, adminRestore, adminSuspend, adminUnsuspend } from "@/app/act
 import { SectionTitle } from "@/components/ui";
 import { AdminShell, when } from "../../admin-shell";
 import { ReasonAction } from "../../reason-action";
+import type { ReactNode } from "react";
+import { getLocale, getTranslations } from "next-intl/server";
 
 export const instant = false;
 
@@ -24,8 +26,13 @@ type Summary = {
   reports_against: number;
 };
 
+const b = (c: ReactNode) => <span className="font-medium">{c}</span>;
+
 // One person's activity, as counts (admin_person_summary() in supabase/admin.sql), and what an admin can do
 export default async function AdminPersonPage(props: PageProps<"/admin/people/[id]">) {
+  const t = await getTranslations("admin");
+  const root = await getTranslations();
+  const locale = await getLocale();
   const { id } = await props.params;
   const { supabase } = await requireAdmin(`/admin/people/${id}`);
   const [{ data: profile }, { data }] = await Promise.all([
@@ -35,34 +42,34 @@ export default async function AdminPersonPage(props: PageProps<"/admin/people/[i
   if (!profile || !data) notFound();
   const s = data as Summary;
   const rows: [string, string | number][] = [
-    ["Joined", s.joined ? when(s.joined) : "Unknown"],
-    ["Last signed in", s.last_sign_in ? when(s.last_sign_in) : "Never"],
-    ["Two-factor", s.two_factor ? "On" : "Off"],
-    ["Teams started", s.teams_owned],
-    ["Teams joined", s.teams_joined],
-    ["Applications sent", s.applications],
-    ["Connections", s.connections],
-    ["Events added", s.events_added],
-    ["Reports made", s.reports_made],
-    ["Reports about them", s.reports_against],
+    [t("joined"), s.joined ? when(s.joined, locale) : t("unknown")],
+    [t("lastSignIn"), s.last_sign_in ? when(s.last_sign_in, locale) : t("never")],
+    [t("twoFactor"), s.two_factor ? t("on") : t("off")],
+    [t("teamsStarted"), s.teams_owned],
+    [t("teamsJoined"), s.teams_joined],
+    [t("applicationsSent"), s.applications],
+    [t("connections"), s.connections],
+    [t("eventsAdded"), s.events_added],
+    [t("reportsMade"), s.reports_made],
+    [t("reportsAbout"), s.reports_against],
   ];
 
   return (
     <AdminShell>
       <div className="flex flex-col gap-1 pb-6">
-        <h2 className="text-xl font-semibold tracking-snug">{profile.name || "Unnamed"}{s.admin && <span className="ml-2 text-sm font-normal text-ink2">Admin</span>}</h2>
+        <h2 className="text-xl font-semibold tracking-snug">{profile.name || root("common.unnamed")}{s.admin && <span className="ml-2 text-sm font-normal text-ink2">{t("adminBadge")}</span>}</h2>
         {profile.headline && <p className="text-base text-ink2">{profile.headline}</p>}
-        <Link href={`/u/${id}`} className="w-fit text-sm font-semibold text-accent hover:underline">Open profile</Link>
+        <Link href={`/u/${id}`} className="w-fit text-sm font-semibold text-accent hover:underline">{t("openProfile")}</Link>
       </div>
 
       {(s.suspension || s.hidden_at) && (
         <div className="mb-6 flex flex-col gap-1 rounded-md border border-danger p-3 text-sm">
-          {s.suspension && <p><span className="font-medium">Suspended</span> since {when(s.suspension.since)}: {s.suspension.reason}</p>}
-          {s.hidden_at && <p><span className="font-medium">Profile hidden</span> since {when(s.hidden_at)}</p>}
+          {s.suspension && <p>{t.rich("suspendedSince", { date: when(s.suspension.since, locale), reason: s.suspension.reason, b })}</p>}
+          {s.hidden_at && <p>{t.rich("hiddenSince", { date: when(s.hidden_at, locale), b })}</p>}
         </div>
       )}
 
-      <SectionTitle title="Activity" />
+      <SectionTitle title={t("activity")} />
       <dl>
         {rows.map(([label, value]) => (
           <div key={label} className="grid grid-cols-label gap-3 border-b border-border py-2 text-sm">
@@ -74,13 +81,13 @@ export default async function AdminPersonPage(props: PageProps<"/admin/people/[i
 
       {!s.admin && (
         <div className="flex flex-col gap-3 pt-6">
-          <SectionTitle title="Actions" />
+          <SectionTitle title={t("actions")} />
           {s.hidden_at
-            ? <ReasonAction key="Show profile again" label="Show profile again" action={adminRestore.bind(null, "person", id)} required={false} />
-            : <ReasonAction key="Hide profile" label="Hide profile" action={adminHide.bind(null, "person", id)} danger />}
+            ? <ReasonAction key="Show profile again" label={t("showProfile")} action={adminRestore.bind(null, "person", id)} required={false} />
+            : <ReasonAction key="Hide profile" label={t("hideProfile")} action={adminHide.bind(null, "person", id)} danger />}
           {s.suspension
-            ? <ReasonAction key="Unsuspend" label="Unsuspend" action={adminUnsuspend.bind(null, id)} required={false} />
-            : <ReasonAction key="Suspend" label="Suspend" action={adminSuspend.bind(null, id, null)} danger />}
+            ? <ReasonAction key="Unsuspend" label={t("unsuspend")} action={adminUnsuspend.bind(null, id)} required={false} />
+            : <ReasonAction key="Suspend" label={t("suspend")} action={adminSuspend.bind(null, id, null)} danger />}
         </div>
       )}
     </AdminShell>

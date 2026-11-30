@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byRank, placementLabel, PLACEMENTS, type Award } from "./awards";
+import { byRank, PLACEMENTS, type Award } from "./awards";
 
 const award = (id: string, placement: string, awarded_on: string) => ({ id, placement, awarded_on }) as Award;
 
@@ -25,13 +25,5 @@ describe("byRank", () => {
   it("breaks ties with the most recent first", () => {
     const sorted = [award("old", "2nd", "2024-05-01"), award("new", "2nd", "2026-02-01")].sort(byRank);
     expect(sorted.map((a) => a.id)).toEqual(["new", "old"]);
-  });
-});
-
-describe("placementLabel", () => {
-  it("reads 1st to 3rd as places and leaves the rest alone", () => {
-    expect(placementLabel("1st")).toBe("1st place");
-    expect(placementLabel("3rd")).toBe("3rd place");
-    expect(placementLabel("Winner")).toBe("Winner");
   });
 });

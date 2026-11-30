@@ -1,5 +1,6 @@
 import { mediaUrl } from "@/lib/portfolio";
 import { knownSkills } from "@/lib/skills";
+import { useTranslations } from "next-intl";
 
 type Fields = {
   avatar_url: string;
@@ -18,17 +19,17 @@ type Fields = {
 // Each check is worth `points`; together they add up to 100. `hint` is shown while it's missing.
 function checks(p: Fields) {
   return [
-    { points: 15, done: Boolean(mediaUrl(p.avatar_url)), hint: "Upload a photo" },
-    { points: 10, done: p.name.trim() !== "", hint: "Add your name" },
-    { points: 10, done: p.headline.trim() !== "", hint: "Add a headline" },
-    { points: 10, done: p.university.trim() !== "", hint: "Add your university" },
-    { points: 15, done: p.bio.trim().length >= 20, hint: "Write a bio (at least 20 characters)" },
+    { points: 15, done: Boolean(mediaUrl(p.avatar_url)), hint: "photo" },
+    { points: 10, done: p.name.trim() !== "", hint: "name" },
+    { points: 10, done: p.headline.trim() !== "", hint: "headline" },
+    { points: 10, done: p.university.trim() !== "", hint: "university" },
+    { points: 15, done: p.bio.trim().length >= 20, hint: "bio" },
     // Only skills from the list count, since the form drops the rest on save
-    { points: 15, done: knownSkills(p.skills).length >= 3, hint: "Pick at least 3 skills" },
-    { points: 10, done: p.interests.length > 0, hint: "Add an interest" },
-    { points: 10, done: p.github !== "" || p.linkedin !== "", hint: "Link your GitHub or LinkedIn" },
-    { points: 5, done: p.entries > 0, hint: "Add a project or experience" },
-  ];
+    { points: 15, done: knownSkills(p.skills).length >= 3, hint: "skills" },
+    { points: 10, done: p.interests.length > 0, hint: "interest" },
+    { points: 10, done: p.github !== "" || p.linkedin !== "", hint: "links" },
+    { points: 5, done: p.entries > 0, hint: "entry" },
+  ] as const;
 }
 
 // The score out of 100 and the hints for what's still missing
@@ -38,21 +39,22 @@ export function completionScore(profile: Fields) {
 }
 
 export function ProfileCompletion({ profile }: { profile: Fields }) {
+  const t = useTranslations("profile");
   const { score, missing } = completionScore(profile);
 
-  if (score === 100) return <p className="text-sm text-ink2">Profile complete</p>;
+  if (score === 100) return <p className="text-sm text-ink2">{t("complete")}</p>;
 
   return (
     <div className="space-y-2">
-      <p className="text-right text-meta text-muted tabular-nums">{score}% complete</p>
+      <p className="text-right text-meta text-muted tabular-nums">{t("percent", { score })}</p>
       <progress
         value={score}
         max={100}
-        aria-label="Profile completion"
+        aria-label={t("completion")}
         className="block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent"
       />
       <ul className="list-disc space-y-0.5 pl-4 text-meta text-ink2">
-        {missing.map((c) => <li key={c.hint}>{c.hint}</li>)}
+        {missing.map((c) => <li key={c.hint}>{t(`hints.${c.hint}`)}</li>)}
       </ul>
     </div>
   );

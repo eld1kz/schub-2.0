@@ -1,18 +1,15 @@
+import { intlLocale } from "@/i18n/locale";
+import type { T } from "@/i18n/t";
 import { countryName } from "./countries";
 
-export const opportunityTypes = {
-  hackathon: "Hackathon",
-  competition: "Competition",
-  grant: "Grant",
-  internship: "Internship",
-  other: "Other",
-} as const;
+export const OPPORTUNITY_TYPES = ["hackathon", "competition", "grant", "internship", "other"] as const;
 
-export type OpportunityType = keyof typeof opportunityTypes;
+export type OpportunityType = (typeof OPPORTUNITY_TYPES)[number];
+export const isOpportunityType = (value: unknown): value is OpportunityType => OPPORTUNITY_TYPES.includes(value as OpportunityType);
 
 // Dates are stored as plain days (YYYY-MM-DD); format in UTC so they don't shift a day.
-export function formatDay(day: string | null) {
-  return day ? new Date(day).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
+export function formatDay(day: string | null, locale = "en") {
+  return day ? new Date(day).toLocaleDateString(intlLocale(locale), { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
 }
 
 // The screenshot tests pin it with FIXED_TODAY (development only), so dates and "days left" don't move
@@ -28,11 +25,15 @@ type Dates = { deadline: string | null; starts_at: string | null; ends_at: strin
 
 // The next date that matters: the deadline while it's ahead, then the start, then the end of a running event
 export function nextDate(o: Dates, day: string) {
-  if (o.deadline && o.deadline >= day) return { label: `Apply by ${formatDay(o.deadline)}`, date: o.deadline };
-  if (o.starts_at && o.starts_at >= day) return { label: `Starts ${formatDay(o.starts_at)}`, date: o.starts_at };
-  if (o.ends_at && o.ends_at >= day) return { label: `Ends ${formatDay(o.ends_at)}`, date: o.ends_at };
-  return { label: "No date set", date: null };
+  if (o.deadline && o.deadline >= day) return { kind: "applyBy" as const, date: o.deadline };
+  if (o.starts_at && o.starts_at >= day) return { kind: "starts" as const, date: o.starts_at };
+  if (o.ends_at && o.ends_at >= day) return { kind: "ends" as const, date: o.ends_at };
+  return { kind: "none" as const, date: null };
 }
+
+// "Apply by Dec 4, 2026"
+export const nextLabel = (next: ReturnType<typeof nextDate>, t: T, locale = "en") =>
+  next.kind === "none" ? t("dates.none") : t(`dates.${next.kind}`, { date: formatDay(next.date, locale) });
 
 // An event's last day: its end, else its start, else its deadline; null when it has no dates
 export const lastDay = (o: Dates) => o.ends_at ?? o.starts_at ?? o.deadline;
@@ -45,32 +46,28 @@ export function hasEnded(o: Dates, day: string) {
 
 // Whole days from today to a plain YYYY-MM-DD day
 export const daysUntil = (date: string, day: string) => Math.round((Date.parse(date) - Date.parse(day)) / 86_400_000);
-export const daysLabel = (n: number) => (n === 0 ? "Today" : n === 1 ? "1 day left" : n <= SOON_DAYS ? `${n} days left` : `${n} days`);
+export const daysLabel = (n: number, t: T) => (n >= 0 && n <= SOON_DAYS ? t("dates.daysLeft", { n }) : t("dates.days", { n }));
 
 // "Dec 4 – Dec 10, 2026", or just the start or the end when that's all there is
-export function dateRange(start: string | null, end: string | null) {
+export function dateRange(start: string | null, end: string | null, t: T, locale = "en") {
   if (start && end) {
-    const from = new Date(start).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-    return start === end ? formatDay(start) : `${from} – ${formatDay(end)}`;
+    const from = new Date(start).toLocaleDateString(intlLocale(locale), { month: "short", day: "numeric", timeZone: "UTC" });
+    return start === end ? formatDay(start, locale) : `${from} – ${formatDay(end, locale)}`;
   }
-  if (start) return `Starts ${formatDay(start)}`;
-  if (end) return `Ends ${formatDay(end)}`;
+  if (start) return t("dates.starts", { date: formatDay(start, locale) });
+  if (end) return t("dates.ends", { date: formatDay(end, locale) });
   return "";
 }
 
 // Where it happens: "Seoul, South Korea", "Online", or both. Opportunities added before the city and country
 // columns (supabase/opportunity-engine.sql) only have the typed-in location.
-export function placeLabel(o: { location: string; online: boolean; city?: string; country?: string | null }) {
-  const place = [o.city || o.location, countryName(o.country ?? null)].filter(Boolean).join(", ");
-  return [place, o.online && "Online"].filter(Boolean).join(" · ");
+export function placeLabel(o: { location: string; online: boolean; city?: string; country?: string | null }, t: T, locale = "en") {
+  const place = [o.city || o.location, countryName(o.country ?? null, locale)].filter(Boolean).join(", ");
+  return [place, o.online && t("dates.online")].filter(Boolean).join(" · ");
 }
 
 // Who can join (opportunities.eligibility); "country" means only people in the event's country
-export const ELIGIBILITY = {
-  anyone: "Anyone",
-  students: "Students",
-  country: "Only people in its country",
-} as const;
+export const ELIGIBILITY = ["anyone", "students", "country"] as const;
 
-export type Eligibility = keyof typeof ELIGIBILITY;
-export const isEligibility = (value: unknown): value is Eligibility => typeof value === "string" && value in ELIGIBILITY;
+export type Eligibility = (typeof ELIGIBILITY)[number];
+export const isEligibility = (value: unknown): value is Eligibility => ELIGIBILITY.includes(value as Eligibility);

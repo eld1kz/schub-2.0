@@ -5,7 +5,8 @@ import { publicClient } from "@/lib/supabase/server";
 import { initials, photoUrl } from "@/lib/portfolio";
 import { currentEntry, entryColumns, openRoles, teamSlots, type Entry } from "@/lib/teams";
 import { hasEnded, today } from "@/lib/opportunities";
-import { clampLines, textWidth, eventLine, firstName, fitSize, headline, mayShowPhoto, qrPath, storyLang, storyText, type Lang, type StoryTheme } from "@/lib/story";
+import { clampLines, textWidth, firstName, fitSize, mayShowPhoto, qrPath, storyLang, type Lang, type StoryTheme } from "@/lib/story";
+import { andMore, eventLine, headline, storyRole, storyWords } from "@/lib/story-text";
 
 // The shareable team images: a 1080x1920 story and a 1200x630 link preview. Satori draws them from
 // JSX with inline style objects (it has no stylesheet), so this file is the one place styles are inline.
@@ -50,7 +51,7 @@ type Person = { name: string; avatar_url: string; share_photo: boolean };
 type Member = { name: string; initials: string; photo: string | null };
 export type StoryData = {
   id: string;
-  // Korean when the team's title and roles are mostly Hangul
+  // Korean or Russian when the team's title and roles are mostly Hangul or Cyrillic
   lang: Lang;
   title: string;
   // No idea picked yet
@@ -106,7 +107,7 @@ export async function loadStory(id: string): Promise<StoryData | null> {
   const people = [team.owner, ...accepted.map((a) => a.person)].filter((p): p is Person => p !== null);
   const lang = storyLang([team.title, ...team.roles]);
   const faces = new Map(await Promise.all(people.map(async (p) => [p, { name: firstName(p.name), initials: initials(p.name), photo: mayShowPhoto(team, p) ? await photo(p.avatar_url) : null }] as const)));
-  const slots = teamSlots({ roles: team.roles, owner: team.owner, team_applications: accepted }, storyText[lang].lead);
+  const slots = teamSlots({ roles: team.roles, owner: team.owner, team_applications: accepted }, storyWords(lang).lead);
   return {
     id: team.id,
     lang,
@@ -116,7 +117,7 @@ export async function loadStory(id: string): Promise<StoryData | null> {
     event: eventLine(event, today(), lang),
     eventTitle: event?.title ?? null,
     members: [...faces.values()],
-    slots: slots.map((s) => ({ role: s.role, filled: s.filled, member: s.person ? (faces.get(s.person) ?? null) : null })),
+    slots: slots.map((s) => ({ role: storyRole(s.role, lang), filled: s.filled, member: s.person ? (faces.get(s.person) ?? null) : null })),
     closed: event !== null && hasEnded(event, today()),
   };
 }
@@ -163,7 +164,7 @@ function Qr({ url, size }: { url: string; size: number }) {
   return <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} alt="" width={size} height={size} style={{ borderRadius: 16 }} />;
 }
 
-const allText = (s: StoryData) => [storyText[s.lang].lead, storyText[s.lang].morePeople(0), ...s.slots.map((x) => x.role), s.title, s.event.name, s.event.left ?? "", storyText[s.lang].scan, storyText[s.lang].ideaOpen, ...s.open, ...s.members.flatMap((m) => [m.name, m.initials])].join(" ");
+const allText = (s: StoryData) => [...Object.values(storyWords(s.lang)), andMore("", 0, s.lang), ...s.slots.map((x) => x.role), ...s.open.map((role) => storyRole(role, s.lang)), s.title, s.event.name, s.event.left ?? "", ...s.open, ...s.members.flatMap((m) => [m.name, m.initials])].join(" ");
 
 // A team's slots, as TeamSlots draws them: five to a row, at most two rows
 const SEAT = { width: 164, box: 128, face: 112, text: 24, perRow: 5, rows: 2 };
@@ -222,7 +223,7 @@ export async function storyImage(s: StoryData, theme: StoryTheme, joinUrl: strin
         </div>
         <div style={{ display: "flex", flexGrow: 1, minHeight: 72 }} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: `2px solid ${c.line}`, paddingTop: 40 }}>
-          <div style={{ display: "flex", fontSize: 34, fontWeight: 600 }}>{storyText[s.lang].scan}</div>
+          <div style={{ display: "flex", fontSize: 34, fontWeight: 600 }}>{storyWords(s.lang).scan}</div>
           <Qr url={joinUrl} size={216} />
         </div>
       </div>
@@ -239,7 +240,7 @@ export async function previewImage(s: StoryData, theme: StoryTheme) {
   const size = fitSize(line, width, 2, 84, 48);
   const faces = s.members.slice(0, 5);
   const first = s.members.slice(0, 3).map((m) => m.name).join(", ");
-  const names = s.members.length > 3 ? storyText[s.lang].andMore(first, s.members.length - 3) : first;
+  const names = s.members.length > 3 ? andMore(first, s.members.length - 3, s.lang) : first;
 
   return new ImageResponse(
     (

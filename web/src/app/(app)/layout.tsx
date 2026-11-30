@@ -11,10 +11,14 @@ import { AccountMenu } from "./account-menu";
 import { SentryUser } from "./sentry-user";
 import { SaveTimezone } from "./save-timezone";
 import { Feedback } from "../feedback";
+import { LanguageSwitch } from "../language-switch";
 import { Avatar, SubmitButton, RowKeys, MonoLabel } from "@/components/ui";
+import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
 
 // `feedback`: the button beside the search. Members have it from sm up, and in the account menu on phones.
 function Header({ counts = {}, profileHref = "/profile", account, feedback }: { counts?: Record<string, number>; profileHref?: string; account?: ReactNode; feedback?: ReactNode }) {
+  const t = useTranslations();
   return (
     <>
       <header className="border-b border-border">
@@ -24,7 +28,7 @@ function Header({ counts = {}, profileHref = "/profile", account, feedback }: { 
               <span aria-hidden className="h-3 w-3 rounded-sm bg-accent" />
               schub
             </Link>
-            <MonoLabel tone="muted">Beta</MonoLabel>
+            <MonoLabel tone="muted">{t("common.beta")}</MonoLabel>
           </span>
           <NavTabs counts={counts} />
           <span className="flex-1" />
@@ -42,8 +46,9 @@ const menuItem = "block px-4 py-2 text-foreground hover:bg-foreground/5";
 
 // Things waiting on you: connection requests, applications to your teams and invitations to you. Guests get a sign-in button.
 async function NavWithCounts() {
+  const t = await getTranslations();
   const { supabase, userId, isGuest } = await requireUser();
-  if (isGuest) return <Header account={<SignInButton label="Sign in" />} feedback={<Feedback variant="quiet" size="sm" />} />;
+  if (isGuest) return <Header account={<SignInButton />} feedback={<Feedback variant="quiet" size="sm" />} />;
   const [requests, teamsCount, me, notifications, unread, access] = await Promise.all([
     supabase.from("connections").select("id, sender:profiles!sender_id!inner(id)", { count: "exact", head: true }).eq("receiver_id", userId).eq("status", "pending").is("sender.hidden_at", null),
     // Applications to your teams and invitations to you (lib/teams.ts)
@@ -61,11 +66,11 @@ async function NavWithCounts() {
       <SaveTimezone userId={userId} />
       <Notifications items={(notifications.data ?? []) as Notification[]} unread={(unread.count ?? 0) > 0} />
       <AccountMenu avatar={<Avatar url={me.data?.avatar_url ?? ""} name={name} size="md" />}>
-        <Link href={`/u/${userId}`} className={menuItem}>Your profile</Link>
-        <Link href="/settings" className={menuItem}>Settings</Link>
-        {access.data && access.data !== "none" && <Link href="/admin" className={menuItem}>Admin</Link>}
+        <Link href={`/u/${userId}`} className={menuItem}>{t("nav.yourProfile")}</Link>
+        <Link href="/settings" className={menuItem}>{t("nav.settings")}</Link>
+        {access.data && access.data !== "none" && <Link href="/admin" className={menuItem}>{t("nav.admin")}</Link>}
         <Feedback variant="bare" className={`${menuItem} w-full text-left sm:hidden`} />
-        <form action={signOut} className="border-t border-border pt-1 mt-1"><SubmitButton variant="bare" className={`${menuItem} w-full text-left`}>Sign out</SubmitButton></form>
+        <form action={signOut} className="border-t border-border pt-1 mt-1"><SubmitButton variant="bare" className={`${menuItem} w-full text-left`}>{t("nav.signOut")}</SubmitButton></form>
       </AccountMenu>
     </span>
   );
@@ -74,27 +79,29 @@ async function NavWithCounts() {
 
 // A suspended member can still browse; the database refuses everything they try to write (supabase/admin.sql)
 async function SuspendedNotice() {
+  const t = await getTranslations();
   const { supabase, userId, isGuest } = await requireUser();
   if (isGuest) return null;
   const { data } = await supabase.from("suspensions").select("reason").eq("user_id", userId).maybeSingle();
   if (!data) return null;
   return (
     <div role="status" className="mt-4 rounded-md border border-danger p-3 text-sm">
-      <span className="font-medium">Your account is suspended.</span>{" "}
-      <span className="text-ink2">You can still look around, but you can&apos;t post, edit, connect or apply. Reason: {data.reason}</span>
+      <span className="font-medium">{t("nav.suspendedTitle")}</span>{" "}
+      <span className="text-ink2">{t("nav.suspendedBody", { reason: data.reason })}</span>
     </div>
   );
 }
 
 async function ProfileNudge() {
+  const t = await getTranslations();
   const { supabase, userId, isGuest } = await requireUser();
   if (isGuest) return null;
   const { data: me } = await supabase.from("profiles").select("name").eq("id", userId).maybeSingle();
   if (me?.name) return null;
   return (
     <Link href="/profile" className="mt-4 block rounded-md border border-border p-3 text-sm">
-      <span className="font-medium">Finish your profile.</span>{" "}
-      <span className="text-muted">Add your name and skills so people can find you and you get matched.</span>
+      <span className="font-medium">{t("nav.finishTitle")}</span>{" "}
+      <span className="text-muted">{t("nav.finishBody")}</span>
     </Link>
   );
 }
@@ -107,8 +114,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <div className="mx-auto max-w-page px-4 sm:px-6">
         <Suspense><SuspendedNotice /></Suspense>
         <Suspense><ProfileNudge /></Suspense>
+        <main className="pt-8 pb-12 sm:pt-12 sm:pb-20">{children}</main>
         {/* Room at the bottom for the phone tab bar */}
-        <main className="pt-8 pb-bar sm:pt-12 sm:pb-20">{children}</main>
+        <footer className="flex justify-end border-t border-border pt-4 pb-bar sm:pb-8">
+          <LanguageSwitch />
+        </footer>
       </div>
     </>
   );

@@ -3,9 +3,11 @@
 import { Search, X, CalendarDays } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { Input, Icon, Button, EmptyState } from "@/components/ui";
+import { useTranslations } from "next-intl";
 
 // Filters the already-loaded list by title as you type; no server call. `header` sits above the rows.
 export function OpportunitySearch({ rows, header, empty, emptyAction }: { rows: { id: string; title: string; node: ReactNode }[]; header: ReactNode; empty: ReactNode; emptyAction: ReactNode }) {
+  const t = useTranslations("opportunities");
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = q ? rows.filter((r) => r.title.toLowerCase().includes(q)) : rows;
@@ -19,20 +21,20 @@ export function OpportunitySearch({ rows, header, empty, emptyAction }: { rows: 
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search opportunities"
-          aria-label="Search opportunities by title"
+          placeholder={t("searchPlaceholder")}
+          aria-label={t("searchLabel")}
           className="pr-8 pl-8"
         />
         {query && (
-          <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute inset-y-0 right-0 px-3 text-muted hover:text-foreground">
+          <button type="button" onClick={() => setQuery("")} aria-label={t("clearSearch")} className="absolute inset-y-0 right-0 px-3 text-muted hover:text-foreground">
             <Icon icon={X} />
           </button>
         )}
       </div>
       {rows.length === 0 && <EmptyState icon={CalendarDays} action={emptyAction}>{empty}</EmptyState>}
       {rows.length > 0 && shown.length === 0 && (
-        <EmptyState icon={Search} action={<Button type="button" variant="secondary" size="sm" onClick={() => setQuery("")}>Show all results</Button>}>
-          No opportunities match &ldquo;{query.trim()}&rdquo;.
+        <EmptyState icon={Search} action={<Button type="button" variant="secondary" size="sm" onClick={() => setQuery("")}>{t("showAllResults")}</Button>}>
+          {t("noResults", { query: query.trim() })}
         </EmptyState>
       )}
       {shown.length > 0 && (

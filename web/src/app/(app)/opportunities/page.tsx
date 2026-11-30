@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/supabase/server";
-import { nextDate, opportunityTypes, today, type OpportunityType } from "@/lib/opportunities";
+import { OPPORTUNITY_TYPES, nextDate, today, type OpportunityType } from "@/lib/opportunities";
 import { countryName, countryOf } from "@/lib/countries";
 import { ONLINE, countryOptions, filtersHref, forYou, forYouLabel, matches, readFilters, sortListings, type Me } from "@/lib/opportunity-filters";
 import { OpportunitySearch } from "./opportunity-search";
@@ -10,13 +10,14 @@ import { eventState, myTeams } from "@/lib/teams";
 import { EventActions } from "./event-actions";
 import { ButtonLink, MonoLabel, PageHeader, Tabs, ToastProvider } from "@/components/ui";
 import { OpportunityFilters } from "./opportunity-filters";
+import { getLocale, getTranslations } from "next-intl/server";
 
 export const instant = false;
 
-const types = Object.keys(opportunityTypes) as OpportunityType[];
-const tabLabel = (t: OpportunityType) => (t === "other" ? "Other" : `${opportunityTypes[t]}s`);
-
 export default async function OpportunitiesPage(props: PageProps<"/opportunities">) {
+  const t = await getTranslations("opportunities");
+  const root = await getTranslations();
+  const locale = await getLocale();
   const filters = readFilters(await props.searchParams);
   const { type } = filters;
   const { supabase, userId, isGuest } = await requireUser();
@@ -51,8 +52,8 @@ export default async function OpportunitiesPage(props: PageProps<"/opportunities
     return { ...o, next, date: next.date, looking: (o.opportunity_participants as { count: number }[])[0]?.count ?? 0 };
   });
   // Each type tab and country counts what picking it would show, with the other filters as they are
-  const count = (t: OpportunityType | null) => all.filter((o) => matches(o, { ...filters, type: t }, me)).length;
-  const countries = countryOptions(all, all.filter((o) => matches(o, filters, me, "country")));
+  const count = (type: OpportunityType | null) => all.filter((o) => matches(o, { ...filters, type }, me)).length;
+  const countries = countryOptions(root, locale, all, all.filter((o) => matches(o, filters, me, "country")));
   const shown = sortListings(all.filter((o) => matches(o, filters, me)), filters.sort);
   const showingForYou = forYou(filters, me);
   // Signed in, with a country or languages, but asked for everything: offer "for you" back
@@ -77,42 +78,42 @@ export default async function OpportunitiesPage(props: PageProps<"/opportunities
   };
 
   // A picked country with no events at all, whatever the other filters say
-  const emptyCountry = filters.country && filters.country !== ONLINE && !all.some((o) => o.country === filters.country) ? countryName(filters.country) : "";
+  const emptyCountry = filters.country && filters.country !== ONLINE && !all.some((o) => o.country === filters.country) ? countryName(filters.country, locale) : "";
 
-  const tab = (t: OpportunityType | null, label: string) => ({ href: filtersHref({ ...filters, type: t }), label, current: type === t, count: count(t) });
+  const tab = (of: OpportunityType | null, label: string) => ({ href: filtersHref({ ...filters, type: of }), label, current: type === of, count: count(of) });
 
   return (
     <ToastProvider>
     <div className="flex flex-col gap-6">
       <PageHeader
         big
-        title="Opportunities"
-        eyebrow={<MonoLabel as="p" tone="muted">Events · {all.length} upcoming</MonoLabel>}
-        description="Hackathons, competitions, grants and internships open to students."
+        title={t("title")}
+        eyebrow={<MonoLabel as="p" tone="muted">{t("eyebrow", { n: all.length })}</MonoLabel>}
+        description={t("description")}
         quietOnPhones
         className="sm:pb-6"
         action={
           <>
-            <ButtonLink href="/opportunities/new" variant="secondary" showFrom="sm">Add opportunity</ButtonLink>
-            <Link href="/opportunities/new" className="pb-1.5 text-base font-semibold text-accent sm:hidden">+ Add</Link>
+            <ButtonLink href="/opportunities/new" variant="secondary" showFrom="sm">{t("add")}</ButtonLink>
+            <Link href="/opportunities/new" className="pb-1.5 text-base font-semibold text-accent sm:hidden">{t("addShort")}</Link>
           </>
         }
       />
 
-      <Tabs label="Opportunity types" scroll tabs={[tab(null, "All"), ...types.map((t) => tab(t, tabLabel(t)))]} />
+      <Tabs label={t("typesLabel")} scroll tabs={[tab(null, t("tabs.all")), ...OPPORTUNITY_TYPES.map((type) => tab(type, t(`tabs.${type}`)))]} />
 
       <div className="flex flex-col gap-3">
         <OpportunityFilters filters={filters} countries={countries} />
         {showingForYou && (
           <p className="text-sm text-ink2">
-            Showing events for you <span className="text-muted">({forYouLabel(me)})</span> ·{" "}
-            <Link href={filtersHref({ ...filters, all: true })} className="font-medium text-accent hover:underline">Show all</Link>
+            {t.rich("forYou", { details: () => <span className="text-muted">({forYouLabel(me, root, locale)})</span> })}{" "}
+            <Link href={filtersHref({ ...filters, all: true })} className="font-medium text-accent hover:underline">{t("showAll")}</Link>
           </p>
         )}
         {couldBeForYou && (
           <p className="text-sm text-ink2">
-            Showing all events ·{" "}
-            <Link href={filtersHref({ ...filters, all: false })} className="font-medium text-accent hover:underline">Show events for you</Link>
+            {t("showingAll")}{" "}
+            <Link href={filtersHref({ ...filters, all: false })} className="font-medium text-accent hover:underline">{t("showForYou")}</Link>
           </p>
         )}
       </div>
@@ -120,18 +121,18 @@ export default async function OpportunitiesPage(props: PageProps<"/opportunities
       <OpportunitySearch
         empty={
           emptyCountry ? (
-            `No events in ${emptyCountry} yet.`
+            t("noneInCountry", { country: emptyCountry })
           ) : all.length === 0 ? (
-            "No upcoming opportunities yet."
+            t("noneUpcoming")
           ) : showingForYou ? (
-            "Nothing here for you yet. Show all to see every event."
+            t("noneForYou")
           ) : type ? (
-            `No upcoming ${tabLabel(type).toLowerCase()} match these filters.`
+            t("noneOfType", { type })
           ) : (
-            "No upcoming opportunities match these filters."
+            t("noneMatch")
           )
         }
-        emptyAction={<ButtonLink href="/opportunities/new" variant="secondary" size="sm">Add one</ButtonLink>}
+        emptyAction={<ButtonLink href="/opportunities/new" variant="secondary" size="sm">{t("addOne")}</ButtonLink>}
         header={<OpportunityHeader />}
         rows={shown.map((o) => ({ id: o.id, title: o.title, node: <OpportunityRow o={o} day={day} going={goingTo.get(o.id)} actions={actions(o)} /> }))}
       />

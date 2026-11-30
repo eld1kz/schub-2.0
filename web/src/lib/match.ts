@@ -1,3 +1,5 @@
+import { label, type T } from "@/i18n/t";
+
 // Same scoring as the iOS app's DiscoverViewModel.computeMatches, plus a language adjustment the iOS app doesn't have.
 
 export type MatchableProfile = {
@@ -34,18 +36,19 @@ export function matchScore(them: MatchableProfile, me: MatchableProfile) {
 
 // One short line on why someone is worth meeting: skills they have that you don't, else shared interests,
 // else shared skills. Empty when there's nothing to say, or you haven't added skills yet.
-export function matchReason(them: MatchableProfile, me: MatchableProfile) {
+export function matchReason(them: MatchableProfile, me: MatchableProfile, t: T) {
+  const skillList = (skills: string[]) => skills.slice(0, 2).map((s) => label(t, "skills", s)).join(", ");
   // Says why the score is low when the language penalty applied
   const theirs = them.languages ?? [];
   const mine = me.languages ?? [];
-  if (theirs.length > 0 && mine.length > 0 && !theirs.some((l) => mine.includes(l))) return "No language in common";
+  if (theirs.length > 0 && mine.length > 0 && !theirs.some((l) => mine.includes(l))) return t("people.noLanguage");
   if (me.skills.length === 0) return "";
   const { complementary } = matchScore(them, me);
-  if (complementary.length > 0) return `Has ${complementary.slice(0, 2).join(", ")} — you don't`;
+  if (complementary.length > 0) return t("people.has", { skills: skillList(complementary) });
   const interests = them.interests.filter((i) => me.interests.includes(i));
-  if (interests.length > 0) return `Also into ${interests.slice(0, 2).join(", ")}`;
+  if (interests.length > 0) return t("people.alsoInto", { interests: interests.slice(0, 2).join(", ") });
   const skills = them.skills.filter((s) => me.skills.includes(s));
-  if (skills.length > 0) return `Also works with ${skills.slice(0, 2).join(", ")}`;
+  if (skills.length > 0) return t("people.alsoWorks", { skills: skillList(skills) });
   return "";
 }
 

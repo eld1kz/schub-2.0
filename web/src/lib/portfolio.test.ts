@@ -1,3 +1,4 @@
+import { tEn } from "@/i18n/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatPeriod, mediaPath, mediaUrl, photoUrl, sortExperiences, toLink, webLink } from "./portfolio";
 
@@ -5,23 +6,23 @@ describe("formatPeriod", () => {
   const now = new Date("2026-11-19T12:00:00Z");
 
   it("counts both the first and the last month, like LinkedIn", () => {
-    expect(formatPeriod("2025-03-01", "2026-11-01")).toBe("Mar 2025 – Nov 2026 · 1 yr 9 mos");
-    expect(formatPeriod("2025-03-01", "2025-03-01")).toBe("Mar 2025 – Mar 2025 · 1 mo");
-    expect(formatPeriod("2025-01-01", "2025-12-01")).toBe("Jan 2025 – Dec 2025 · 1 yr");
-    expect(formatPeriod("2023-01-01", "2025-02-01")).toBe("Jan 2023 – Feb 2025 · 2 yrs 2 mos");
+    expect(formatPeriod("2025-03-01", "2026-11-01", tEn)).toBe("Mar 2025 – Nov 2026 · 1 yr 9 mos");
+    expect(formatPeriod("2025-03-01", "2025-03-01", tEn)).toBe("Mar 2025 – Mar 2025 · 1 mo");
+    expect(formatPeriod("2025-01-01", "2025-12-01", tEn)).toBe("Jan 2025 – Dec 2025 · 1 yr");
+    expect(formatPeriod("2023-01-01", "2025-02-01", tEn)).toBe("Jan 2023 – Feb 2025 · 2 yrs 2 mos");
   });
 
   it("runs to today when there's no end", () => {
-    expect(formatPeriod("2025-03-01", null, now)).toBe("Mar 2025 – Present · 1 yr 9 mos");
+    expect(formatPeriod("2025-03-01", null, tEn, "en", now)).toBe("Mar 2025 – Present · 1 yr 9 mos");
   });
 
   it("doesn't shift a month in time zones west of UTC", () => {
     // new Date("2025-03-01") is midnight UTC; local-time getters would read February in the Americas
-    expect(formatPeriod("2025-03-01", "2025-04-01")).toBe("Mar 2025 – Apr 2025 · 2 mos");
+    expect(formatPeriod("2025-03-01", "2025-04-01", tEn)).toBe("Mar 2025 – Apr 2025 · 2 mos");
   });
 
   it("leaves the length off when the end is before the start", () => {
-    expect(formatPeriod("2026-05-01", "2026-01-01")).toBe("May 2026 – Jan 2026");
+    expect(formatPeriod("2026-05-01", "2026-01-01", tEn)).toBe("May 2026 – Jan 2026");
   });
 });
 

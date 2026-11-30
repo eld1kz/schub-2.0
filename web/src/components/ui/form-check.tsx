@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useState, type ComponentProps, type ReactNode } from "react";
 import { ErrorText } from "./field";
+import { useTranslations } from "next-intl";
+import type { T } from "@/i18n/t";
 
 // Forms never disable their Save button: pressing it with something missing says what, under each field (DESIGN.md).
 // The browser's own checks (required, minLength, type, custom validity) decide what's missing. A field is found by
@@ -11,22 +13,22 @@ import { ErrorText } from "./field";
 type Missing = Record<string, string>;
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-function messageFor(control: Control) {
+function messageFor(control: Control, t: T) {
   const { validity } = control;
   if (validity.customError) return control.validationMessage;
-  if (validity.valueMissing) return control.closest<HTMLElement>("[data-missing]")?.dataset.missing ?? "Fill this in.";
-  if (validity.tooShort) return control.closest<HTMLElement>("[data-missing]")?.dataset.missing ?? "That's too short.";
-  if (validity.typeMismatch) return control.type === "email" ? "Enter a valid email address." : "Enter a full link, starting with https://.";
+  if (validity.valueMissing) return control.closest<HTMLElement>("[data-missing]")?.dataset.missing ?? t("ui.fillIn");
+  if (validity.tooShort) return control.closest<HTMLElement>("[data-missing]")?.dataset.missing ?? t("ui.tooShort");
+  if (validity.typeMismatch) return control.type === "email" ? t("ui.validEmail") : t("ui.fullLink");
   return control.validationMessage;
 }
 
-function missingIn(form: HTMLFormElement) {
+function missingIn(form: HTMLFormElement, t: T) {
   const missing: Missing = {};
   let first: Control | undefined;
   for (const el of form.elements) {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) continue;
     if (!el.willValidate || el.validity.valid) continue;
-    missing[el.closest<HTMLElement>("[data-field]")?.dataset.field ?? el.name] ??= messageFor(el);
+    missing[el.closest<HTMLElement>("[data-field]")?.dataset.field ?? el.name] ??= messageFor(el, t);
     first ??= el;
   }
   return { missing, first };
@@ -35,11 +37,12 @@ function missingIn(form: HTMLFormElement) {
 // `check` on submit: true when nothing's missing, otherwise the messages show and the first such field takes the
 // focus. `recheck` after any edit: messages go as their fields are filled in; new ones wait for the next press.
 export function useFormCheck() {
+  const t = useTranslations();
   const [missing, setMissing] = useState<Missing>({});
   return {
     missing,
     check(form: HTMLFormElement) {
-      const found = missingIn(form);
+      const found = missingIn(form, t);
       setMissing(found.missing);
       // A dropdown's or the role chips' hidden input stands for the buttons beside it
       const hidden = found.first?.matches("[data-combobox-value], [aria-hidden]");
@@ -51,7 +54,7 @@ export function useFormCheck() {
       setTimeout(() =>
         setMissing((shown) => {
           if (Object.keys(shown).length === 0) return shown;
-          const now = missingIn(form).missing;
+          const now = missingIn(form, t).missing;
           return Object.fromEntries(Object.keys(shown).filter((k) => k in now).map((k) => [k, now[k]]));
         }),
       );

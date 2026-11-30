@@ -5,11 +5,14 @@ import { knownGoals } from "@/lib/goals";
 import { knownLanguages } from "@/lib/languages";
 import { OnboardingFlow } from "./onboarding-flow";
 import { MonoLabel } from "@/components/ui";
+import { getTranslations } from "next-intl/server";
+import { isOnboardingError } from "@/lib/form-errors";
 
 // Outside the (app) group, so there's no nav. New Google accounts land here from /auth/callback.
 export const instant = false;
 
 export default async function OnboardingPage(props: PageProps<"/onboarding">) {
+  const t = await getTranslations();
   const { error } = await props.searchParams;
   const { supabase, userId, isGuest } = await requireUser();
   if (isGuest) redirect("/opportunities");
@@ -23,7 +26,7 @@ export default async function OnboardingPage(props: PageProps<"/onboarding">) {
             <span aria-hidden className="h-3 w-3 rounded-sm bg-accent" />
             schub
           </span>
-          <MonoLabel tone="muted">Beta</MonoLabel>
+          <MonoLabel tone="muted">{t("common.beta")}</MonoLabel>
         </div>
       </header>
       {/* Room at the bottom on phones for the pinned buttons */}
@@ -36,7 +39,7 @@ export default async function OnboardingPage(props: PageProps<"/onboarding">) {
           skills={knownSkills(p?.skills ?? [])}
           goals={knownGoals(p?.goals ?? [])}
           languages={knownLanguages(p?.languages ?? [])}
-          error={typeof error === "string" ? error : undefined}
+          error={typeof error === "string" && isOnboardingError(error) ? t(`errors.${error}`) : undefined}
         />
       </main>
     </>

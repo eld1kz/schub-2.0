@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { localPath, safeRedirect } from "@/lib/redirect";
 import { LAST_METHOD_COOKIE, sessionMethod } from "@/lib/auth-providers";
+import { LOCALE_COOKIE, isLocale, localeCookie, requestLocale } from "@/i18n/locale";
 
 // Providers and email links send people back here; the code becomes the session cookie
 export async function GET(request: NextRequest) {
@@ -24,5 +25,9 @@ export async function GET(request: NextRequest) {
   if (method) {
     response.cookies.set(LAST_METHOD_COOKIE, method, { maxAge: 60 * 60 * 24 * 365, sameSite: "lax", path: "/", httpOnly: true, secure: request.nextUrl.protocol === "https:" });
   }
+  // The language saved on the profile comes with you; a profile without one takes this browser's (supabase/locale.sql)
+  const { data: saved } = await supabase.rpc("my_locale");
+  if (isLocale(saved)) response.cookies.set(LOCALE_COOKIE, saved, localeCookie);
+  else await supabase.rpc("set_my_locale", { choice: requestLocale(request.cookies.get(LOCALE_COOKIE)?.value, request.headers.get("accept-language")) });
   return response;
 }

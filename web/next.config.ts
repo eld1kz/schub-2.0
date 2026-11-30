@@ -1,5 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 // The app can't work without these, so say which one is missing instead of building around "undefined".
 // Next has read the .env files by the time it loads this.
@@ -61,7 +62,10 @@ const nextConfig: NextConfig = {
 };
 
 // Source maps go to Sentry (and aren't served) only where SENTRY_AUTH_TOKEN is set, as on Vercel
-export default withSentryConfig(nextConfig, {
+// Messages are loaded per request (src/i18n/request.ts)
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+
+export default withSentryConfig(withNextIntl(nextConfig), {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,

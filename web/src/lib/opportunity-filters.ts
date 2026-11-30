@@ -4,13 +4,14 @@
 // Signed-in members with no filters picked see events "for you": in their country (from their profile city) or
 // online, in one of their languages. Events that don't say where or in which language still show, since they might
 // suit them. ?all=1 turns it off. Picking any filter replaces it.
-import { COUNTRY_OPTIONS, countryName, isCountryCode } from "./countries";
+import { label, type T } from "@/i18n/t";
+import { countryChoices, countryName, isCountryCode } from "./countries";
 import { LANGUAGES } from "./languages";
-import { opportunityTypes, type OpportunityType } from "./opportunities";
+import { isOpportunityType, type OpportunityType } from "./opportunities";
 
 export const ONLINE = "online";
-export const SORTS = { deadline: "Deadline soonest", newest: "Newest", looking: "Most people looking" } as const;
-export type Sort = keyof typeof SORTS;
+export const SORTS = ["deadline", "newest", "looking"] as const;
+export type Sort = (typeof SORTS)[number];
 
 export type Filters = { type: OpportunityType | null; country: string; lang: string; canJoin: boolean; sort: Sort; all: boolean };
 
@@ -41,11 +42,11 @@ export function readFilters(params: Params): Filters {
   const lang = one(params.lang);
   const sort = one(params.sort);
   return {
-    type: type in opportunityTypes ? (type as OpportunityType) : null,
+    type: isOpportunityType(type) ? type : null,
     country: country === ONLINE || isCountryCode(country) ? country : "",
     lang: LANGUAGES.includes(lang) ? lang : "",
     canJoin: one(params.canjoin) === "1",
-    sort: sort in SORTS ? (sort as Sort) : "deadline",
+    sort: SORTS.includes(sort as Sort) ? (sort as Sort) : "deadline",
     all: one(params.all) === "1",
   };
 }
@@ -68,9 +69,10 @@ export const forYou = (f: Filters, me: Me | null): me is Me =>
   Boolean(me && !f.all && !f.country && !f.lang && (me.country || me.languages.length > 0));
 
 // "South Korea or online, in Korean or English"
-export function forYouLabel(me: Me) {
-  const where = me.country ? `${countryName(me.country)} or online` : "";
-  const speaking = me.languages.length > 0 ? `in ${me.languages.join(" or ")}` : "";
+export function forYouLabel(me: Me, t: T, locale = "en") {
+  const where = me.country ? t("opportunities.countryOrOnline", { country: countryName(me.country, locale) }) : "";
+  const languages = me.languages.map((l) => label(t, "languages", l));
+  const speaking = languages.length > 0 ? t("opportunities.inLanguages", { languages: new Intl.ListFormat(locale, { type: "disjunction" }).format(languages) }) : "";
   return [where, speaking].filter(Boolean).join(", ");
 }
 
@@ -104,17 +106,17 @@ export function sortListings<T extends Listing>(list: T[], sort: Sort) {
 // Every country, for a picker: online first, then Korea, then the other countries with events (most first), then all
 // the rest by name under "Other countries". `events` says which countries have any; `counted` (those the other filters
 // leave) gives the numbers, so each is what picking it would show. The rest show no number.
-export function countryOptions(events: Place[], counted: Place[] = events) {
+export function countryOptions(t: T, locale: string, events: Place[], counted: Place[] = events) {
   const counts = new Map<string, number>();
   for (const o of counted) if (o.country) counts.set(o.country, (counts.get(o.country) ?? 0) + 1);
   const count = (code: string) => counts.get(code) ?? 0;
   const busy = new Set(events.flatMap((o) => (o.country && o.country !== "KR" ? [o.country] : [])));
-  const withEvents = [...busy].sort((a, b) => count(b) - count(a) || countryName(a).localeCompare(countryName(b)));
-  const option = (code: string) => ({ value: code, label: countryName(code), hint: String(count(code)) });
+  const withEvents = [...busy].sort((a, b) => count(b) - count(a) || countryName(a, locale).localeCompare(countryName(b, locale), locale));
+  const option = (code: string) => ({ value: code, label: countryName(code, locale), hint: String(count(code)) });
   return [
-    { value: ONLINE, label: "Online / worldwide", hint: String(counted.filter((o) => o.online).length) },
+    { value: ONLINE, label: t("opportunities.onlineWorldwide"), hint: String(counted.filter((o) => o.online).length) },
     option("KR"),
     ...withEvents.map(option),
-    ...COUNTRY_OPTIONS.filter((c) => c.value !== "KR" && !busy.has(c.value)).map((c) => ({ ...c, group: "Other countries" })),
+    ...countryChoices(locale).filter((c) => c.value !== "KR" && !busy.has(c.value)).map((c) => ({ ...c, group: t("opportunities.otherCountries") })),
   ];
 }

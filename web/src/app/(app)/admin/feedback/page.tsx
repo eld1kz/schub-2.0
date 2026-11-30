@@ -4,6 +4,7 @@ import { adminFeedbackDone } from "@/app/actions";
 import { FEEDBACK_TYPES, isFeedbackType, type FeedbackType } from "@/lib/feedback";
 import { AdminShell, when } from "../admin-shell";
 import { EmptyState, MonoLabel, SectionTitle, SubmitButton } from "@/components/ui";
+import { getLocale, getTranslations } from "next-intl/server";
 
 export const instant = false;
 
@@ -23,6 +24,9 @@ const perPage = 50;
 // What people sent with the Feedback button (supabase/feedback.sql), newest first. The page address and browser come
 // from the sender, so they're shown as text, never as a link.
 export default async function AdminFeedbackPage(props: PageProps<"/admin/feedback">) {
+  const t = await getTranslations("admin");
+  const root = await getTranslations();
+  const locale = await getLocale();
   const { supabase } = await requireAdmin("/admin/feedback");
   const params = await props.searchParams;
   const type = isFeedbackType(params.type) ? params.type : null;
@@ -53,30 +57,30 @@ export default async function AdminFeedbackPage(props: PageProps<"/admin/feedbac
   return (
     <AdminShell>
       <div className="flex flex-wrap gap-1 pb-6">
-        {filter(null, "All")}
-        {(Object.keys(FEEDBACK_TYPES) as FeedbackType[]).map((t) => filter(t, FEEDBACK_TYPES[t]))}
+        {filter(null, t("all"))}
+        {FEEDBACK_TYPES.map((value) => filter(value, root(`lists.feedbackTypes.${value}`)))}
       </div>
 
-      <SectionTitle title="Feedback" count={count ?? 0} />
+      <SectionTitle title={t("tabs.feedback")} count={count ?? 0} />
       {items.length === 0 ? (
-        <EmptyState>Nothing here.</EmptyState>
+        <EmptyState>{t("nothing")}</EmptyState>
       ) : (
         <ul>
           {items.map((f) => (
             <li key={f.id} className="flex flex-col gap-2 border-b border-border py-4">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <MonoLabel tone="muted">{FEEDBACK_TYPES[f.type]}</MonoLabel>
-                {f.done_at && <span className="text-sm text-ink2">Done</span>}
+                <MonoLabel tone="muted">{root(`lists.feedbackTypes.${f.type}`)}</MonoLabel>
+                {f.done_at && <span className="text-sm text-ink2">{t("done")}</span>}
               </div>
               <p className="max-w-measure text-base break-words whitespace-pre-wrap">{f.message}</p>
               <p className="text-meta break-all text-ink2">{f.page_url}</p>
               <p className="text-meta break-words text-muted">{f.browser}</p>
               <p className="text-meta text-muted">
-                {f.sender ? <Link href={`/admin/people/${f.sender.id}`} className="hover:text-foreground">{f.sender.name || "Unnamed"}</Link> : "Signed out or deleted"} · {when(f.created_at)}
+                {f.sender ? <Link href={`/admin/people/${f.sender.id}`} className="hover:text-foreground">{f.sender.name || root("common.unnamed")}</Link> : t("signedOut")} · {when(f.created_at, locale)}
               </p>
               {!f.done_at && (
                 <form action={adminFeedbackDone.bind(null, f.id)}>
-                  <SubmitButton variant="secondary" size="sm">Mark as done</SubmitButton>
+                  <SubmitButton variant="secondary" size="sm">{t("markDone")}</SubmitButton>
                 </form>
               )}
             </li>
@@ -84,9 +88,9 @@ export default async function AdminFeedbackPage(props: PageProps<"/admin/feedbac
         </ul>
       )}
       {pages > 1 && (
-        <nav aria-label="Pages" className="flex justify-between pt-4 text-sm font-medium">
-          {page > 1 ? <Link href={href(type, page - 1)} className="hover:text-accent">Newer</Link> : <span />}
-          {page < pages ? <Link href={href(type, page + 1)} className="hover:text-accent">Older</Link> : <span />}
+        <nav aria-label={t("pages")} className="flex justify-between pt-4 text-sm font-medium">
+          {page > 1 ? <Link href={href(type, page - 1)} className="hover:text-accent">{t("newer")}</Link> : <span />}
+          {page < pages ? <Link href={href(type, page + 1)} className="hover:text-accent">{t("older")}</Link> : <span />}
         </nav>
       )}
     </AdminShell>

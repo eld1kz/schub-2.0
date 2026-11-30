@@ -1,3 +1,6 @@
+import { useTranslations } from "next-intl";
+
 export default function NotFound() {
-  return <p className="text-sm text-muted">This profile doesn&apos;t exist.</p>;
+  const t = useTranslations("profile");
+  return <p className="text-sm text-muted">{t("notFound")}</p>;
 }

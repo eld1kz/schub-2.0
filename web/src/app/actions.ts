@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient, requireMember, requireUser } from "@/lib/supabase/server";
 import { parseList } from "@/lib/match";
-import { isEligibility, opportunityTypes } from "@/lib/opportunities";
+import { isEligibility, isOpportunityType } from "@/lib/opportunities";
 import { isCountryCode } from "@/lib/countries";
 import { foundDetails, readEventPage, type Prefill } from "@/lib/link-preview";
 import { isEntryStatus, openRoles } from "@/lib/teams";
@@ -24,11 +24,29 @@ import { SHARED_PROJECT_PITCH_MAX, SHARED_PROJECT_RESULT_MAX, SHARED_PROJECT_TIT
 import { ADMIN_REASON_MAX, REPORT_NOTE_MAX, REPORT_REASONS, isReportKind, targetPath, type ReportKind } from "@/lib/reports";
 import { adminAccess, requireAdmin } from "@/lib/admin";
 import { FEEDBACK_MAX, isFeedbackType } from "@/lib/feedback";
+import { LOCALE_COOKIE, isLocale, localeCookie } from "@/i18n/locale";
+import { getTranslations } from "next-intl/server";
+import type { Messages } from "next-intl";
+import { dbError } from "@/lib/db-errors";
+
+// What a form shows when an action refuses, in the reader's language
+const say = async (key: keyof Messages["errors"], values?: Record<string, number>) => (await getTranslations("errors"))(key, values);
+const fromDb = async (message: string) => dbError(message, await getTranslations());
 
 // Where a provider or an email link sends people back to: /auth/callback, then `next`
 async function callbackUrl(next: string) {
   const origin = (await headers()).get("origin") ?? "";
   return `${origin}/auth/callback?next=${encodeURIComponent(localPath(next))}`;
+}
+
+// The EN / RU switch: the cookie for this browser, and the profile for members (supabase/locale.sql)
+export async function setLocale(formData: FormData) {
+  const locale = formData.get("locale");
+  if (!isLocale(locale)) return;
+  (await cookies()).set(LOCALE_COOKIE, locale, localeCookie);
+  const { supabase, isGuest } = await requireUser();
+  if (!isGuest) await supabase.rpc("set_my_locale", { choice: locale });
+  revalidatePath("/", "layout");
 }
 
 // Starts sign-in with a provider; /auth/callback brings people back to `next`
@@ -45,12 +63,12 @@ export type EmailSignInState = { email?: string; sent?: string; error?: string }
 
 // Emails a sign-in link; new addresses get an account (and onboarding) when they open it
 export async function sendSignInLink(next: string, _prev: EmailSignInState, formData: FormData): Promise<EmailSignInState> {
-  if (!enabledMethods().includes("email")) return { error: "Email sign-in isn't available yet." };
+  if (!enabledMethods().includes("email")) return { error: await say("emailUnavailable") };
   const email = String(formData.get("email") ?? "").trim();
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { email, error: "Enter a valid email address." };
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { email, error: await say("validEmail") };
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: await callbackUrl(next) } });
-  if (error) return { email, error: error.status === 429 ? "Too many sign-in emails. Wait a minute and try again." : "Couldn't send the link. Try again." };
+  if (error) return { email, error: error.status === 429 ? await say("tooManyEmails") : await say("linkFailed") };
   return { sent: email };
 }
 
@@ -126,11 +144,11 @@ type Supabase = Awaited<ReturnType<typeof requireMember>>["supabase"];
 async function uploadImage(supabase: Supabase, userId: string, file: FormDataEntryValue | null) {
   if (!(file instanceof File) || file.size === 0) return { url: null };
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 4 * 1024 * 1024) {
-    return { error: "The image should be a JPG, PNG or WebP under 4 MB." };
+    return { error: await say("imageType") };
   }
   const path = `${userId}/${crypto.randomUUID()}.${file.type.split("/")[1]}`;
   const { error } = await supabase.storage.from("media").upload(path, file, { contentType: file.type });
-  if (error) return { error: "Couldn't upload the image. Try again." };
+  if (error) return { error: await say("uploadFailed") };
   return { url: supabase.storage.from("media").getPublicUrl(path).data.publicUrl };
 }
 
@@ -147,18 +165,18 @@ export type DeleteAccountState = { error?: string };
 // and forgets the sign-in method, so nothing in this browser points at the account any more.
 // Your photos and project images go first, through Storage: Supabase doesn't let SQL delete stored files.
 export async function deleteAccount(_prev: DeleteAccountState, formData: FormData): Promise<DeleteAccountState> {
-  if (formData.get("confirm") !== "DELETE") return { error: "Type DELETE to confirm." };
+  if (formData.get("confirm") !== "DELETE") return { error: await say("typeDelete") };
   const { supabase, userId } = await requireMember();
   // Logged with the step, so a failure in production says where it stopped
-  const fail = (step: string, error: { message: string } | null) => {
+  const fail = async (step: string, error: { message: string } | null) => {
     console.error(`deleteAccount: ${step} failed`, error?.message);
-    return { error: "Couldn't delete your account. Try again." };
+    return { error: await say("deleteAccountFailed") };
   };
 
   // Checked before any file is touched, so a refusal leaves everything as it was
   const { data: blocker, error: checkError } = await supabase.rpc("my_account_deletion_blocker");
   if (checkError) return fail("check", checkError);
-  if (blocker) return { error: blocker as string };
+  if (blocker) return { error: await fromDb(blocker as string) };
 
   // Projects of teams you own stay with the team when it's handed over, but their images are in your folder
   // and go below, so they're cleared first instead of left broken (supabase/shared-projects.sql)
@@ -180,7 +198,7 @@ export async function deleteAccount(_prev: DeleteAccountState, formData: FormDat
 
   const { error } = await supabase.rpc("delete_my_account");
   // The function's own refusals are written for people; anything else isn't
-  if (error) return error.code === "P0001" ? { error: error.message } : fail("delete_my_account", error);
+  if (error) return error.code === "P0001" ? { error: await fromDb(error.message) } : fail("delete_my_account", error);
 
   // The account is gone, so only this browser's session is left to clear
   await supabase.auth.signOut({ scope: "local" });
@@ -193,20 +211,19 @@ export async function deleteAccount(_prev: DeleteAccountState, formData: FormDat
 // `field` names the form field the error belongs to, so the form can show it there.
 export type SaveResult = { error?: string; field?: string };
 
-const saveFailed = "Couldn't save. Check the fields and try again.";
 const field = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
 
 async function updateMyProfile(fields: Record<string, unknown>): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const { error } = await supabase.from("profiles").update(fields).eq("id", userId);
-  if (error) return { error: saveFailed };
+  if (error) return { error: await say("saveFields") };
   revalidatePath("/", "layout");
   return {};
 }
 
 export async function saveHero(formData: FormData): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
-  if (!field(formData, "name")) return { error: "Add your name." };
+  if (!field(formData, "name")) return { error: await say("addName") };
   const photo = await uploadImage(supabase, userId, formData.get("photo"));
   if (photo.error) return { error: photo.error };
   const { data: before } = await supabase.from("profiles").select("avatar_url").eq("id", userId).single();
@@ -281,11 +298,11 @@ export async function completeOnboarding(formData: FormData) {
   const { data: me } = await supabase.from("profiles").select("name").eq("id", userId).single();
   const needsName = !me?.name.trim();
   const name = field(formData, "name");
-  if (needsName && !name) redirect(`/onboarding?error=${encodeURIComponent("Add your name.")}`);
-  if (name.length > 80) redirect(`/onboarding?error=${encodeURIComponent("Keep your name to 80 characters or fewer.")}`);
+  if (needsName && !name) redirect("/onboarding?error=addName");
+  if (name.length > 80) redirect("/onboarding?error=nameTooLong");
   const university = String(formData.get("university") ?? "").trim();
   const skills = knownSkills(formData.getAll("skills"));
-  if (!university || skills.length === 0) redirect(`/onboarding?error=${encodeURIComponent("Add your university and at least one skill.")}`);
+  if (!university || skills.length === 0) redirect("/onboarding?error=needSchoolSkill");
   const year = Number(formData.get("graduation_year"));
 
   const { error } = await supabase
@@ -300,7 +317,7 @@ export async function completeOnboarding(formData: FormData) {
       ...(year >= 2025 && year <= 2030 ? { graduation_year: year } : {}),
     })
     .eq("id", userId);
-  if (error) redirect(`/onboarding?error=${encodeURIComponent("Couldn't save. Try again.")}`);
+  if (error) redirect("/onboarding?error=saveRetry");
   revalidatePath("/", "layout");
   redirect("/opportunities");
 }
@@ -331,7 +348,7 @@ export async function saveProject(id: string | null, formData: FormData): Promis
     : await supabase.from("projects").insert({ ...fields, user_id: userId });
   // Keep exactly one image: the old one goes once the new one is saved, the new one if saving failed
   if (image.url) await removeImage(supabase, userId, error ? image.url : before?.image_url);
-  if (error) return { error: "Couldn't save the project. Check the fields and try again." };
+  if (error) return { error: await say("projectSaveFailed") };
   revalidatePath("/", "layout");
   return {};
 }
@@ -339,7 +356,7 @@ export async function saveProject(id: string | null, formData: FormData): Promis
 export async function deleteProject(id: string): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const { data: deleted, error } = await supabase.from("projects").delete().eq("id", id).eq("user_id", userId).select("image_url").maybeSingle();
-  if (error) return { error: "Couldn't delete the project. Try again." };
+  if (error) return { error: await say("projectDeleteFailed") };
   await removeImage(supabase, userId, deleted?.image_url);
   revalidatePath("/", "layout");
   return {};
@@ -354,11 +371,11 @@ export async function saveExperience(id: string | null, formData: FormData): Pro
   const start = day("start");
   const current = formData.get("current") === "on";
   const end = current ? null : day("end");
-  if (!text("role")) return { error: "Add a title.", field: "role" };
-  if (!text("company")) return { error: "Add the organization.", field: "company" };
-  if (!start) return { error: "Pick the month and year it started.", field: "start" };
-  if (!current && !end) return { error: "Pick the month and year it ended.", field: "end" };
-  if (text("description").length > EXPERIENCE_DESCRIPTION_MAX) return { error: `Keep it to ${EXPERIENCE_DESCRIPTION_MAX} characters or fewer.`, field: "description" };
+  if (!text("role")) return { error: await say("addTitle"), field: "role" };
+  if (!text("company")) return { error: await say("addOrganization"), field: "company" };
+  if (!start) return { error: await say("pickStart"), field: "start" };
+  if (!current && !end) return { error: await say("pickEnd"), field: "end" };
+  if (text("description").length > EXPERIENCE_DESCRIPTION_MAX) return { error: await say("keepTo", { max: EXPERIENCE_DESCRIPTION_MAX }), field: "description" };
   const fields = {
     role: text("role"),
     company: text("company"),
@@ -373,7 +390,7 @@ export async function saveExperience(id: string | null, formData: FormData): Pro
   const { error } = id
     ? await supabase.from("experiences").update(fields).eq("id", id).eq("user_id", userId)
     : await supabase.from("experiences").insert({ ...fields, user_id: userId });
-  if (error) return error.code === "23514" ? { error: "The end can't be before the start.", field: "end" } : { error: "Couldn't save it. Check the fields and try again." };
+  if (error) return error.code === "23514" ? { error: await say("endBeforeStart"), field: "end" } : { error: await say("saveFailedFields") };
   revalidatePath("/", "layout");
   return {};
 }
@@ -381,7 +398,7 @@ export async function saveExperience(id: string | null, formData: FormData): Pro
 export async function deleteExperience(id: string): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const { error } = await supabase.from("experiences").delete().eq("id", id).eq("user_id", userId);
-  if (error) return { error: "Couldn't delete it. Try again." };
+  if (error) return { error: await say("deleteFailed") };
   revalidatePath("/", "layout");
   return {};
 }
@@ -410,11 +427,11 @@ export async function saveAward(id: string | null, formData: FormData): Promise<
   const month = text("awarded_on");
   const teammates = [...new Set(formData.getAll("teammates").map(String))].filter((t) => t && t !== userId);
 
-  if (!PLACEMENTS.includes(text("placement"))) return { error: "Choose a placement.", field: "placement" };
-  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Pick the month and year.", field: "awarded_on" };
-  if (month > new Date().toISOString().slice(0, 7)) return { error: "Pick a month that has already passed.", field: "awarded_on" };
-  if (text("description").length > AWARD_DESCRIPTION_MAX) return { error: `Keep it to ${AWARD_DESCRIPTION_MAX} characters or fewer.`, field: "description" };
-  if (teammates.length > AWARD_TEAMMATES_MAX) return { error: `Tag up to ${AWARD_TEAMMATES_MAX} teammates.`, field: "teammates" };
+  if (!PLACEMENTS.includes(text("placement"))) return { error: await say("choosePlacement"), field: "placement" };
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: await say("pickMonth"), field: "awarded_on" };
+  if (month > new Date().toISOString().slice(0, 7)) return { error: await say("pastMonth"), field: "awarded_on" };
+  if (text("description").length > AWARD_DESCRIPTION_MAX) return { error: await say("keepTo", { max: AWARD_DESCRIPTION_MAX }), field: "description" };
+  if (teammates.length > AWARD_TEAMMATES_MAX) return { error: await say("tagMax", { max: AWARD_TEAMMATES_MAX }), field: "teammates" };
 
   // A Schub opportunity lends its title, and a team you were on that entered it (started or accepted to) is linked
   let eventName = text("event_name");
@@ -425,11 +442,11 @@ export async function saveAward(id: string | null, formData: FormData): Promise<
       supabase.from("team_entries").select("team_id, team:teams!inner(owner_id)").eq("opportunity_id", opportunityId).eq("team.owner_id", userId).limit(1),
       supabase.from("team_applications").select("team_id, team:teams!inner(team_entries!inner(opportunity_id))").eq("user_id", userId).eq("status", "accepted").eq("team.team_entries.opportunity_id", opportunityId).limit(1),
     ]);
-    if (!opportunity.data) return { error: "That opportunity isn't listed any more. Type the event name instead.", field: "event" };
+    if (!opportunity.data) return { error: await say("eventUnlisted"), field: "event" };
     eventName = opportunity.data.title;
     teamId = owned.data?.[0]?.team_id ?? joined.data?.[0]?.team_id ?? null;
   }
-  if (!eventName) return { error: "Choose the event or type its name.", field: "event" };
+  if (!eventName) return { error: await say("chooseEvent"), field: "event" };
 
   const fields = {
     placement: text("placement"),
@@ -445,7 +462,7 @@ export async function saveAward(id: string | null, formData: FormData): Promise<
   const { data: award, error } = id
     ? await supabase.from("awards").update(fields).eq("id", id).eq("user_id", userId).select("id").single()
     : await supabase.from("awards").insert({ ...fields, user_id: userId }).select("id").single();
-  if (error || !award) return { error: "Couldn't save the award. Check the fields and try again." };
+  if (error || !award) return { error: await say("awardSaveFailed") };
 
   const { data: tagged } = await supabase.from("award_teammates").select("user_id, status").eq("award_id", award.id);
   const existing = tagged ?? [];
@@ -460,9 +477,9 @@ export async function saveAward(id: string | null, formData: FormData): Promise<
     if (!id) await supabase.from("awards").delete().eq("id", award.id);
     // Refused by the tag policy or the daily cap (supabase/notification-limits.sql)
     const message =
-      added.error?.code === "42501" ? "You can only tag your connections and teammates."
-      : added.error?.message.includes("a day") ? added.error.message
-      : "Couldn't tag the teammates. Try again.";
+      added.error?.code === "42501" ? await say("tagOnly")
+      : added.error?.message.includes("a day") ? await fromDb(added.error.message)
+      : await say("tagFailed");
     return { error: message, field: "teammates" };
   }
   revalidatePath("/", "layout");
@@ -472,7 +489,7 @@ export async function saveAward(id: string | null, formData: FormData): Promise<
 export async function deleteAward(id: string): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const { error } = await supabase.from("awards").delete().eq("id", id).eq("user_id", userId);
-  if (error) return { error: "Couldn't delete the award. Try again." };
+  if (error) return { error: await say("awardDeleteFailed") };
   revalidatePath("/", "layout");
   return {};
 }
@@ -494,7 +511,7 @@ export async function connect(receiverId: string): Promise<SaveResult> {
   else {
     const { error } = await supabase.from("connections").insert({ sender_id: userId, receiver_id: receiverId });
     // The daily cap (supabase/notification-limits.sql)
-    if (error) return { error: error.message.includes("a day") ? error.message : "Couldn't send the request. Try again." };
+    if (error) return { error: error.message.includes("a day") ? await fromDb(error.message) : await say("requestFailed") };
   }
   revalidatePath("/", "layout");
   return {};
@@ -507,7 +524,7 @@ export async function respond(connectionId: string, status: "accepted" | "declin
   const { data, error } = await supabase.from("connections").update({ status }).eq("id", connectionId).select("id");
   revalidatePath("/", "layout");
   // No rows: they withdrew it meanwhile
-  return error || !data?.length ? { error: "Couldn't answer the request. Try again." } : {};
+  return error || !data?.length ? { error: await say("answerRequestFailed") } : {};
 }
 
 // The sender takes back a request the other person hasn't answered yet (policy in supabase/people-requests.sql)
@@ -533,14 +550,14 @@ async function opportunityFields(formData: FormData): Promise<{ fields: Opportun
   const endsAt = day("ends_at");
   const country = isCountryCode(text("country")) ? text("country") : null;
   const eligibility = isEligibility(text("eligibility")) ? text("eligibility") : "anyone";
-  if (text("title").length < 3) return { error: "Add a title of at least 3 characters.", field: "title" };
-  if (!(text("type") in opportunityTypes)) return { error: "Choose a type.", field: "type" };
-  if (eligibility === "country" && !country) return { error: "Pick the country it's limited to.", field: "country" };
-  if (deadline && startsAt && deadline > startsAt) return { error: "The deadline should be on or before the start.", field: "deadline" };
+  if (text("title").length < 3) return { error: await say("eventTitle"), field: "title" };
+  if (!isOpportunityType(text("type"))) return { error: await say("chooseType"), field: "type" };
+  if (eligibility === "country" && !country) return { error: await say("pickLimitCountry"), field: "country" };
+  if (deadline && startsAt && deadline > startsAt) return { error: await say("deadlineAfterStart"), field: "deadline" };
   const begins = startsAt ?? deadline;
-  if (endsAt && begins && endsAt < begins) return { error: "The end can't be before the start.", field: "ends_at" };
+  if (endsAt && begins && endsAt < begins) return { error: await say("endBeforeStart"), field: "ends_at" };
   const url = text("url");
-  if (!(await linkWorks(url))) return { error: "That link doesn't open. Check it and try again.", field: "url" };
+  if (!(await linkWorks(url))) return { error: await say("deadLink"), field: "url" };
 
   return {
     fields: {
@@ -563,16 +580,16 @@ async function opportunityFields(formData: FormData): Promise<{ fields: Opportun
 }
 
 // What the database says when it refuses an opportunity, as a message under the field it's about
-function opportunityError(error: { code?: string; message: string }, deadline: string | null): SaveResult {
+async function opportunityError(error: { code?: string; message: string }, deadline: string | null): Promise<SaveResult> {
   const message = error.message;
-  if (error.code === "23505") return { error: "This link is already listed.", field: "url" };
-  if (message.includes("ends_after_start")) return { error: "The end can't be before the start.", field: "ends_at" };
-  if (message.includes("deadline_before_start")) return { error: "The deadline should be on or before the start.", field: "deadline" };
+  if (error.code === "23505") return { error: await say("listedLink"), field: "url" };
+  if (message.includes("ends_after_start")) return { error: await say("endBeforeStart"), field: "ends_at" };
+  if (message.includes("deadline_before_start")) return { error: await say("deadlineAfterStart"), field: "deadline" };
   // Raised by check_new_opportunity() in supabase/opportunities.sql
-  if (message.includes("similar opportunity")) return { error: message, field: "title" };
-  if (message.includes("in the past")) return { error: message, field: deadline ? "deadline" : "starts_at" };
-  if (message.includes("a day")) return { error: message };
-  return { error: "Couldn't save it. Try again." };
+  if (message.includes("similar opportunity")) return { error: await fromDb(message), field: "title" };
+  if (message.includes("in the past")) return { error: await fromDb(message), field: deadline ? "deadline" : "starts_at" };
+  if (message.includes("a day")) return { error: await fromDb(message) };
+  return { error: await say("saveItFailed") };
 }
 
 // Errors come back with the field they belong to, so the form can show them there. Success opens the new page.
@@ -586,7 +603,7 @@ export async function addOpportunity(formData: FormData): Promise<SaveResult> {
     .insert({ ...checked.fields, submitted_by: userId })
     .select("id")
     .single();
-  if (error || !data) return error ? opportunityError(error, checked.fields.deadline) : { error: "Couldn't add it. Try again." };
+  if (error || !data) return error ? opportunityError(error, checked.fields.deadline) : { error: await say("addFailed") };
   revalidatePath("/opportunities");
   redirect(`/opportunities/${data.id}`);
 }
@@ -599,7 +616,7 @@ export async function updateOpportunity(id: string, formData: FormData): Promise
   const checked = await opportunityFields(formData);
   if ("error" in checked) return checked;
   const { error } = await supabase.rpc("admin_edit_event", { event: id, fields: checked.fields });
-  if (error) return error.code === "22023" || error.code === "P0002" ? { error: error.message } : opportunityError(error, checked.fields.deadline);
+  if (error) return error.code === "22023" || error.code === "P0002" ? { error: await fromDb(error.message) } : opportunityError(error, checked.fields.deadline);
   revalidatePath("/", "layout");
   redirect("/admin/events");
 }
@@ -613,7 +630,7 @@ export async function approveImport(id: string) {
 
 export async function rejectImport(id: string, _prev: SaveResult, formData: FormData): Promise<SaveResult> {
   await requireAdmin();
-  const { reason, error, field } = reasonOf(formData, true);
+  const { reason, error, field } = await reasonOf(formData, true);
   if (error) return { error, field };
   return adminCall("admin_review_import", { event: id, decision: "reject", reason });
 }
@@ -625,18 +642,18 @@ export type LinkFill = { prefill?: Prefill; error?: string };
 export async function fillFromLink(url: string): Promise<LinkFill> {
   const { supabase } = await requireMember();
   const link = URL.parse(String(url).trim());
-  if (!link || !/^https?:$/.test(link.protocol)) return { error: "Paste the event's full link, starting with https://." };
+  if (!link || !/^https?:$/.test(link.protocol)) return { error: await say("fullLink") };
 
   const { error } = await supabase.from("link_fetches").insert({});
-  if (error) return { error: error.message.includes("an hour") ? error.message : "Couldn't read that page. Try again." };
+  if (error) return { error: error.message.includes("an hour") ? await fromDb(error.message) : await say("readFailed") };
 
   // Tests only: dev:local serves sample event pages from LINK_PREVIEW_FIXTURES (tests/e2e/fixtures), a local address
   // the safe fetch refuses. Never in production builds.
   const fixtures = process.env.NODE_ENV === "development" ? process.env.LINK_PREVIEW_FIXTURES : undefined;
   const html = fixtures && link.origin === fixtures ? await fetch(link).then((r) => r.text()) : await fetchPage(link.href);
-  if (html === null) return { error: "Couldn't open that page. Check the link, or fill the form in yourself." };
+  if (html === null) return { error: await say("openPageFailed") };
   const prefill = readEventPage(html);
-  if (!prefill.title && !foundDetails(prefill)) return { error: "That page doesn't describe an event we can read. Fill the form in yourself." };
+  if (!prefill.title && !foundDetails(prefill)) return { error: await say("notAnEvent") };
   return { prefill };
 }
 
@@ -652,11 +669,11 @@ export async function deleteOpportunity(id: string) {
 export async function report(kind: ReportKind, targetId: string, _prev: SaveResult, formData: FormData): Promise<SaveResult> {
   const { supabase } = await requireMember();
   const reason = field(formData, "reason");
-  if (!isReportKind(kind) || !(reason in REPORT_REASONS[kind])) return {};
+  if (!isReportKind(kind) || !REPORT_REASONS[kind].includes(reason)) return {};
   const { error } = await supabase.from("reports").insert({ target_type: kind, target_id: targetId, reason, note: field(formData, "note").slice(0, REPORT_NOTE_MAX) });
   // The daily cap (supabase/moderation.sql). 23505: already reported, which the page then says.
   if (error && error.code !== "23505") {
-    return { error: error.message.includes("reports a day") ? "You've reached today's report limit." : "Couldn't send the report. Try again." };
+    return { error: error.message.includes("reports a day") ? await say("reportLimit") : await say("reportFailed") };
   }
   revalidatePath(targetPath(kind, targetId));
   return {};
@@ -668,8 +685,8 @@ export async function sendFeedback(_prev: SaveResult, formData: FormData): Promi
   const { supabase } = await requireUser();
   const type = field(formData, "type");
   const message = field(formData, "message");
-  if (!isFeedbackType(type)) return { error: "Pick a type.", field: "type" };
-  if (!message || message.length > FEEDBACK_MAX) return { error: `Write up to ${FEEDBACK_MAX} characters.`, field: "message" };
+  if (!isFeedbackType(type)) return { error: await say("pickType"), field: "type" };
+  if (!message || message.length > FEEDBACK_MAX) return { error: await say("writeUpTo", { max: FEEDBACK_MAX }), field: "message" };
   const jar = await cookies();
   const known = jar.get("feedback_browser")?.value ?? "";
   const browserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(known) ? known : crypto.randomUUID();
@@ -682,7 +699,7 @@ export async function sendFeedback(_prev: SaveResult, formData: FormData): Promi
     browser: ((await headers()).get("user-agent") ?? "").slice(0, 500),
     browser_id: browserId,
   });
-  if (error) return { error: error.message.includes("messages a day") ? "You've reached today's feedback limit." : "Couldn't send it. Try again." };
+  if (error) return { error: error.message.includes("messages a day") ? await say("feedbackLimit") : await say("sendItFailed") };
   return { sent: true };
 }
 
@@ -694,7 +711,7 @@ export async function lookForTeam(opportunityId: string, formData: FormData): Pr
     user_id: userId,
     note: String(formData.get("note") ?? "").trim(),
   });
-  if (error) return { error: error.code === "23514" ? "Keep the note to 300 characters." : "Couldn't save it. Try again.", field: error.code === "23514" ? "note" : undefined };
+  if (error) return { error: error.code === "23514" ? await say("noteLength") : await say("saveItFailed"), field: error.code === "23514" ? "note" : undefined };
   revalidatePath(`/opportunities/${opportunityId}`);
   return {};
 }
@@ -705,7 +722,7 @@ export async function findTeam(opportunityId: string): Promise<SaveResult> {
   const { error } = await supabase
     .from("opportunity_participants")
     .upsert({ opportunity_id: opportunityId, user_id: userId }, { onConflict: "opportunity_id,user_id", ignoreDuplicates: true });
-  if (error) return { error: "Couldn't add you. Try again." };
+  if (error) return { error: await say("addYouFailed") };
   revalidatePath("/opportunities", "layout");
   return {};
 }
@@ -719,12 +736,12 @@ export async function stopLooking(opportunityId: string) {
 export async function createTeam(formData: FormData) {
   const { supabase, userId } = await requireMember();
   const text = (key: string) => String(formData.get(key) ?? "").trim();
-  const fail = (message: string): never => redirect(`/teams/new?error=${encodeURIComponent(message)}`);
+  const fail = (key: string): never => redirect(`/teams/new?error=${key}`);
 
   // One "roles" value per picked role from the fixed list (lib/roles.ts), each with its "role_notes" value
   const { roles: unique, notes } = rolesWithNotes(formData.getAll("roles"), formData.getAll("role_notes"));
-  if (unique.length === 0) fail("Pick at least one open role.");
-  if (unique.length > 10) fail("Pick up to 10 roles.");
+  if (unique.length === 0) fail("pickRole");
+  if (unique.length > 10) fail("tooManyRoles");
 
   // "We'll decide together": the title is the team's name, and picking an idea later writes the description
   const ideaOpen = text("idea_status") === "open";
@@ -743,7 +760,7 @@ export async function createTeam(formData: FormData) {
     })
     .select("id")
     .single();
-  if (error || !data) return fail(error?.code === "23514" ? "The name should be 3 to 120 characters." : "Couldn't post the team. Try again.");
+  if (error || !data) return fail(error?.code === "23514" ? "teamName" : "postFailed");
   // The event it's for becomes its first entry (supabase/team-entries.sql). A team still choosing its idea with no
   // event starts its own project instead, so its room and ideas are there at once (supabase/team-ideas.sql).
   const opportunityId = text("opportunity_id");
@@ -752,8 +769,8 @@ export async function createTeam(formData: FormData) {
     if (entryError) {
       await supabase.from("teams").delete().eq("id", data.id);
       // The daily cap (supabase/moderation.sql)
-      if (entryError.message.includes("a day")) return fail(entryError.message);
-      return fail(opportunityId ? "That event isn't taking teams any more. Pick another one." : "Couldn't post the team. Try again.");
+      if (entryError.message.includes("a day")) return fail("eventsCap");
+      return fail(opportunityId ? "eventClosed" : "postFailed");
     }
   }
   revalidatePath("/", "layout");
@@ -765,16 +782,16 @@ export async function createTeam(formData: FormData) {
 export async function updateTeam(teamId: string, formData: FormData): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const title = field(formData, "title");
-  if (title.length < 3 || title.length > 120) return { error: "The name should be 3 to 120 characters.", field: "title" };
+  if (title.length < 3 || title.length > 120) return { error: await say("teamName"), field: "title" };
   const { data } = await supabase.from("teams").select("owner_id, idea_status, roles, team_applications(role, status)").eq("id", teamId).maybeSingle();
   const team = data as { owner_id: string; idea_status: string; roles: string[]; team_applications: { role: string; status: string }[] } | null;
-  if (!team || team.owner_id !== userId) return { error: "Only the team's owner can edit it." };
+  if (!team || team.owner_id !== userId) return { error: await say("ownerOnlyEdit") };
 
   const open = openRoles(team);
   const picked = rolesWithNotes(formData.getAll("roles"), formData.getAll("role_notes"), team.roles);
   const roles = [...picked.roles, ...team.roles.filter((r) => !open.includes(r) && !picked.roles.includes(r))];
-  if (roles.length === 0) return { error: "Pick at least one open role.", field: "roles" };
-  if (roles.length > 10) return { error: "A team can list up to 10 roles.", field: "roles" };
+  if (roles.length === 0) return { error: await say("pickRole"), field: "roles" };
+  if (roles.length > 10) return { error: await say("teamRolesMax"), field: "roles" };
 
   const { error } = await supabase
     .from("teams")
@@ -787,7 +804,7 @@ export async function updateTeam(teamId: string, formData: FormData): Promise<Sa
       work_mode: oneOf(WORK_MODES, formData.get("work_mode")),
     })
     .eq("id", teamId);
-  if (error) return { error: saveFailed };
+  if (error) return { error: await say("saveFields") };
   revalidatePath("/", "layout");
   return {};
 }
@@ -798,31 +815,31 @@ export async function updateTeam(teamId: string, formData: FormData): Promise<Sa
 export async function enterTeam(opportunityId: string, formData: FormData): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const teamId = field(formData, "team_id");
-  if (!teamId) return { error: "Choose a team.", field: "team_id" };
+  if (!teamId) return { error: await say("chooseTeam"), field: "team_id" };
   const { data } = await supabase.from("teams").select("owner_id, roles, role_notes, team_applications(role, status)").eq("id", teamId).maybeSingle();
   const team = data as { owner_id: string; roles: string[]; role_notes: Record<string, string>; team_applications: { role: string; status: string }[] } | null;
-  if (!team || team.owner_id !== userId) return { error: "You can only enter a team you started.", field: "team_id" };
+  if (!team || team.owner_id !== userId) return { error: await say("notYourTeam"), field: "team_id" };
 
   const open = openRoles(team);
   const filled = team.roles.filter((r) => !open.includes(r));
   // From the fixed list, or one of the team's own (older teams typed theirs in)
   const picked = [...new Set(formData.getAll("roles").map(String))].filter((r) => ROLES.includes(r) || team.roles.includes(r));
   const roles = [...filled, ...picked.filter((r) => !filled.includes(r))];
-  if (roles.length === 0) return { error: "Keep at least one role.", field: "roles" };
-  if (roles.length > 10) return { error: "A team can list up to 10 roles.", field: "roles" };
+  if (roles.length === 0) return { error: await say("keepRole"), field: "roles" };
+  if (roles.length > 10) return { error: await say("teamRolesMax"), field: "roles" };
 
   const { error } = await supabase.from("team_entries").insert({ team_id: teamId, opportunity_id: opportunityId });
   if (error) {
-    if (error.code === "23505") return { error: "This team is already entered.", field: "team_id" };
+    if (error.code === "23505") return { error: await say("alreadyEntered"), field: "team_id" };
     // The daily cap (supabase/moderation.sql)
-    if (error.message.includes("a day")) return { error: error.message };
-    return { error: error.code === "42501" ? "This event isn't taking teams any more." : "Couldn't enter the team. Try again." };
+    if (error.message.includes("a day")) return { error: await fromDb(error.message) };
+    return { error: error.code === "42501" ? await say("eventNotTaking") : await say("enterFailed") };
   }
   const changed = roles.length !== team.roles.length || roles.some((r) => !team.roles.includes(r));
   if (changed) {
     const notes = Object.fromEntries(Object.entries(team.role_notes ?? {}).filter(([r]) => roles.includes(r)));
     const { error: rolesError } = await supabase.from("teams").update({ roles, role_notes: notes }).eq("id", teamId);
-    if (rolesError) return { error: "The team is entered, but its roles couldn't be changed. Try again from the team page." };
+    if (rolesError) return { error: await say("enteredRolesFailed") };
   }
   revalidatePath("/", "layout");
   return {};
@@ -831,9 +848,9 @@ export async function enterTeam(opportunityId: string, formData: FormData): Prom
 // The owner moves an entry along: going, registered, submitted, placed
 export async function setEntryStatus(entryId: string, status: string): Promise<SaveResult> {
   const { supabase } = await requireMember();
-  if (!isEntryStatus(status)) return { error: "Pick a status." };
+  if (!isEntryStatus(status)) return { error: await say("pickStatus") };
   const { data, error } = await supabase.from("team_entries").update({ status }).eq("id", entryId).select("status");
-  if (error || !data?.length) return { error: "Couldn't change the status. Try again." };
+  if (error || !data?.length) return { error: await say("statusFailed") };
   revalidatePath("/", "layout");
   return {};
 }
@@ -855,12 +872,12 @@ export async function saveTimezone(zone: string) {
 export async function startOwnProject(teamId: string, formData: FormData): Promise<SaveResult> {
   const { supabase } = await requireMember();
   const deadline = field(formData, "deadline");
-  if (!deadline) return { error: "Pick a deadline.", field: "deadline" };
+  if (!deadline) return { error: await say("pickDeadline"), field: "deadline" };
   const { error } = await supabase.from("team_entries").insert({ team_id: teamId, deadline });
   if (error) {
     // The daily cap (supabase/moderation.sql)
-    if (error.message.includes("a day")) return { error: error.message };
-    return { error: error.code === "42501" ? "Pick today or a later date." : "Couldn't start the project. Try again.", field: "deadline" };
+    if (error.message.includes("a day")) return { error: await fromDb(error.message) };
+    return { error: error.code === "42501" ? await say("laterDate") : await say("startProjectFailed"), field: "deadline" };
   }
   return roomSaved();
 }
@@ -868,15 +885,15 @@ export async function startOwnProject(teamId: string, formData: FormData): Promi
 export async function setProjectDeadline(entryId: string, formData: FormData): Promise<SaveResult> {
   const { supabase } = await requireMember();
   const deadline = field(formData, "deadline");
-  if (!deadline) return { error: "Pick a deadline.", field: "deadline" };
+  if (!deadline) return { error: await say("pickDeadline"), field: "deadline" };
   const { data, error } = await supabase.from("team_entries").update({ deadline }).eq("id", entryId).select("id");
-  return error || !data?.length ? { error: "Couldn't change the deadline. Try again.", field: "deadline" } : roomSaved();
+  return error || !data?.length ? { error: await say("deadlineFailed"), field: "deadline" } : roomSaved();
 }
 
 // Ticking, assigning or removing a task. A template task gets its row the first time.
 export async function changeTask(entryId: string, ref: Task["ref"], change: { done?: boolean; assignee?: string | null; removed?: boolean }): Promise<SaveResult> {
   const { supabase } = await requireMember();
-  const failed = { error: "Couldn't save the task. Try again." };
+  const failed = { error: await say("taskSaveFailed") };
   // Only these three can change, whatever was sent
   const values = {
     ...(typeof change.done === "boolean" && { done: change.done }),
@@ -898,19 +915,19 @@ export async function changeTask(entryId: string, ref: Task["ref"], change: { do
 export async function addTask(entryId: string, formData: FormData): Promise<SaveResult> {
   const { supabase } = await requireMember();
   const title = field(formData, "title");
-  if (!title || title.length > TASK_TITLE_MAX) return { error: `Write the task, up to ${TASK_TITLE_MAX} characters.`, field: "title" };
+  if (!title || title.length > TASK_TITLE_MAX) return { error: await say("writeTask", { max: TASK_TITLE_MAX }), field: "title" };
   const { data: last } = await supabase.from("room_tasks").select("position").eq("entry_id", entryId).order("position", { ascending: false }).limit(1);
   const { error } = await supabase.from("room_tasks").insert({ entry_id: entryId, title, position: (last?.[0]?.position ?? 0) + 1 });
-  return error ? { error: "Couldn't add the task. Try again." } : roomSaved();
+  return error ? { error: await say("taskAddFailed") } : roomSaved();
 }
 
 // One a day: posting again changes today's
 export async function saveCheckin(entryId: string, formData: FormData): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const values = { done: field(formData, "done"), next: field(formData, "next"), stuck: field(formData, "stuck") };
-  if (!values.done && !values.next && !values.stuck) return { error: "Write something in at least one field.", field: "done" };
-  if (Object.values(values).some((v) => v.length > CHECKIN_MAX)) return { error: `Keep each field to ${CHECKIN_MAX} characters.` };
-  const failed = { error: "Couldn't save your check-in. Try again." };
+  if (!values.done && !values.next && !values.stuck) return { error: await say("emptyCheckin"), field: "done" };
+  if (Object.values(values).some((v) => v.length > CHECKIN_MAX)) return { error: await say("fieldsMax", { max: CHECKIN_MAX }) };
+  const failed = { error: await say("checkinFailed") };
   const { error } = await supabase.from("checkins").insert({ entry_id: entryId, user_id: userId, ...values });
   if (!error) return roomSaved();
   if (error.code !== "23505") return failed;
@@ -923,7 +940,7 @@ export async function saveCheckin(entryId: string, formData: FormData): Promise<
 // ever read your answer.
 export async function saveBuildAgain(entryId: string, personId: string, answer: boolean): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
-  const failed = { error: "Couldn't save your answer. Try again." };
+  const failed = { error: await say("answerFailed") };
   const { error } = await supabase.from("build_again").insert({ entry_id: entryId, ratee_id: personId, answer: answer === true });
   if (!error) return roomSaved();
   if (error.code !== "23505") return failed;
@@ -935,11 +952,11 @@ export async function saveKickoff(entryId: string, formData: FormData): Promise<
   const { supabase } = await requireMember();
   const chat = field(formData, "chat_url");
   const chatUrl = chat ? toLink(chat) : "";
-  if (chat && !chatUrl) return { error: "Enter a web link.", field: "chat_url" };
+  if (chat && !chatUrl) return { error: await say("webLink"), field: "chat_url" };
   const meeting = field(formData, "next_meeting_at");
-  if (meeting && Number.isNaN(Date.parse(meeting))) return { error: "Pick a date and time.", field: "next_meeting_at" };
+  if (meeting && Number.isNaN(Date.parse(meeting))) return { error: await say("dateTime"), field: "next_meeting_at" };
   const values = { decider_id: field(formData, "decider_id") || null, chat_url: chatUrl, next_meeting_at: meeting || null };
-  const failed = { error: saveFailed };
+  const failed = { error: await say("saveFields") };
   const { data, error } = await supabase.from("room_kickoffs").update(values).eq("entry_id", entryId).select("entry_id");
   if (error) return failed;
   if (data.length > 0) return roomSaved();
@@ -950,17 +967,17 @@ export async function saveKickoff(entryId: string, formData: FormData): Promise<
 export async function addTeamLink(teamId: string, formData: FormData): Promise<SaveResult> {
   const { supabase } = await requireMember();
   const title = field(formData, "title");
-  if (!title || title.length > LINK_TITLE_MAX) return { error: `Name the link, up to ${LINK_TITLE_MAX} characters.`, field: "title" };
+  if (!title || title.length > LINK_TITLE_MAX) return { error: await say("nameLink", { max: LINK_TITLE_MAX }), field: "title" };
   const url = toLink(field(formData, "url"));
-  if (!url) return { error: "Enter a web link.", field: "url" };
+  if (!url) return { error: await say("webLink"), field: "url" };
   const { error } = await supabase.from("team_links").insert({ team_id: teamId, title, url });
-  return error ? { error: "Couldn't add the link. Try again.", field: "url" } : roomSaved();
+  return error ? { error: await say("linkAddFailed"), field: "url" } : roomSaved();
 }
 
 export async function removeTeamLink(linkId: string): Promise<SaveResult> {
   const { supabase } = await requireMember();
   const { data } = await supabase.from("team_links").delete().eq("id", linkId).select("id");
-  return data?.length ? roomSaved() : { error: "Couldn't remove the link. Try again." };
+  return data?.length ? roomSaved() : { error: await say("linkRemoveFailed") };
 }
 
 // Ideas, while the team hasn't picked one (supabase/team-ideas.sql): the database lets only the room's members through
@@ -969,10 +986,10 @@ export async function proposeIdea(teamId: string, formData: FormData): Promise<S
   const { supabase, userId } = await requireMember();
   const title = field(formData, "title");
   const pitch = field(formData, "pitch");
-  if (title.length < 3 || title.length > IDEA_TITLE_MAX) return { error: `Name the idea in 3 to ${IDEA_TITLE_MAX} characters.`, field: "title" };
-  if (pitch.length > IDEA_PITCH_MAX) return { error: `Keep it to ${IDEA_PITCH_MAX} characters.`, field: "pitch" };
+  if (title.length < 3 || title.length > IDEA_TITLE_MAX) return { error: await say("nameIdea", { max: IDEA_TITLE_MAX }), field: "title" };
+  if (pitch.length > IDEA_PITCH_MAX) return { error: await say("keepMax", { max: IDEA_PITCH_MAX }), field: "pitch" };
   const { error } = await supabase.from("team_ideas").insert({ team_id: teamId, author_id: userId, title, pitch });
-  return error ? { error: "Couldn't add the idea. Try again." } : roomSaved();
+  return error ? { error: await say("ideaAddFailed") } : roomSaved();
 }
 
 export async function voteForIdea(ideaId: string, vote: boolean): Promise<SaveResult> {
@@ -980,14 +997,14 @@ export async function voteForIdea(ideaId: string, vote: boolean): Promise<SaveRe
   const votes = supabase.from("team_idea_votes");
   const { error } = vote ? await votes.insert({ idea_id: ideaId, user_id: userId }) : await votes.delete().eq("idea_id", ideaId).eq("user_id", userId);
   // 23505: already voted, which is what was asked for
-  return error && error.code !== "23505" ? { error: "Couldn't save your vote. Try again." } : roomSaved();
+  return error && error.code !== "23505" ? { error: await say("voteFailed") } : roomSaved();
 }
 
 // The owner's pick becomes the team's title and description (a trigger does that and tells the members)
 export async function pickIdea(ideaId: string): Promise<SaveResult> {
   const { supabase } = await requireMember();
   const { data, error } = await supabase.from("team_ideas").update({ picked_at: new Date().toISOString() }).eq("id", ideaId).select("id");
-  return error || !data?.length ? { error: "Couldn't pick it. Refresh and try again." } : roomSaved();
+  return error || !data?.length ? { error: await say("pickIdeaFailed") } : roomSaved();
 }
 
 export async function deleteTeam(id: string) {
@@ -1004,7 +1021,7 @@ export async function deleteTeam(id: string) {
 export async function setShowPhotos(teamId: string, show: boolean): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const { data } = await supabase.from("teams").update({ show_photos: show === true }).eq("id", teamId).eq("owner_id", userId).select("id");
-  if (!data?.length) return { error: saveFailed };
+  if (!data?.length) return { error: await say("saveFields") };
   revalidatePath("/", "layout");
   return {};
 }
@@ -1020,9 +1037,9 @@ export async function applyToTeam(teamId: string, formData: FormData): Promise<S
     note: String(formData.get("note") ?? "").trim(),
   });
   if (error) {
-    if (error.code === "23505") return { error: "You've already applied to this team." };
+    if (error.code === "23505") return { error: await say("alreadyApplied") };
     // The daily cap (supabase/notification-limits.sql)
-    return { error: error.message.includes("a day") ? error.message : "Couldn't send it. Try again." };
+    return { error: error.message.includes("a day") ? await fromDb(error.message) : await say("sendItFailed") };
   }
   revalidatePath("/", "layout");
   return {};
@@ -1039,14 +1056,14 @@ export async function respondToApplication(teamId: string, applicationId: string
   if (status !== "accepted" && status !== "declined") return {};
   const { data, error } = await supabase.from("team_applications").update({ status }).eq("id", applicationId).eq("team_id", teamId).select("id");
   revalidatePath("/", "layout");
-  return error || !data?.length ? { error: "Couldn't answer the application. Try again." } : {};
+  return error || !data?.length ? { error: await say("answerApplicationFailed") } : {};
 }
 
 // The owner invites someone to one of the team's roles. The database checks it's your team and role, and that
 // they're open to a team or one of your connections (supabase/team-invites.sql); a trigger notifies them.
 export async function inviteToTeam(teamId: string, personId: string, role: string): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
-  if (personId === userId) return { error: "You're already on this team." };
+  if (personId === userId) return { error: await say("onTeam") };
   const { error } = await supabase.from("team_applications").insert({
     team_id: teamId,
     user_id: personId,
@@ -1054,10 +1071,10 @@ export async function inviteToTeam(teamId: string, personId: string, role: strin
     direction: "invite",
   });
   if (error) {
-    if (error.code === "23505") return { error: "They've already applied or been invited." };
-    if (error.code === "42501") return { error: "You can only invite people open to a team, or your connections, to a role that's still open." };
+    if (error.code === "23505") return { error: await say("alreadyInvited") };
+    if (error.code === "42501") return { error: await say("inviteOnly") };
     // The daily cap (supabase/team-invites.sql)
-    return { error: error.message.includes("a day") ? error.message : "Couldn't send the invitation. Try again." };
+    return { error: error.message.includes("a day") ? await fromDb(error.message) : await say("inviteFailed") };
   }
   revalidatePath("/", "layout");
   return {};
@@ -1076,7 +1093,7 @@ export async function answerInvite(inviteId: string, status: "accepted" | "decli
   if (status !== "accepted" && status !== "declined") return {};
   const { data, error } = await supabase.from("team_applications").update({ status }).eq("id", inviteId).eq("user_id", userId).eq("direction", "invite").select("id");
   revalidatePath("/", "layout");
-  return error || !data?.length ? { error: "Couldn't answer the invitation. Try again." } : {};
+  return error || !data?.length ? { error: await say("answerInviteFailed") } : {};
 }
 
 // The team's owner records what the team built, or edits it (one per team). The database checks it's your team
@@ -1085,13 +1102,13 @@ export async function answerInvite(inviteId: string, status: "accepted" | "decli
 export async function saveSharedProject(teamId: string, formData: FormData): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const text = (key: string) => field(formData, key);
-  if (!text("title")) return { error: "Add a name.", field: "title" };
-  if (text("title").length > SHARED_PROJECT_TITLE_MAX) return { error: `Keep the name to ${SHARED_PROJECT_TITLE_MAX} characters.`, field: "title" };
-  if (text("pitch").length > SHARED_PROJECT_PITCH_MAX) return { error: `Keep it to ${SHARED_PROJECT_PITCH_MAX} characters.`, field: "pitch" };
-  if (text("result").length > SHARED_PROJECT_RESULT_MAX) return { error: `Keep the result to ${SHARED_PROJECT_RESULT_MAX} characters.`, field: "result" };
+  if (!text("title")) return { error: await say("addProjectName"), field: "title" };
+  if (text("title").length > SHARED_PROJECT_TITLE_MAX) return { error: await say("projectNameMax", { max: SHARED_PROJECT_TITLE_MAX }), field: "title" };
+  if (text("pitch").length > SHARED_PROJECT_PITCH_MAX) return { error: await say("keepMax", { max: SHARED_PROJECT_PITCH_MAX }), field: "pitch" };
+  if (text("result").length > SHARED_PROJECT_RESULT_MAX) return { error: await say("resultMax", { max: SHARED_PROJECT_RESULT_MAX }), field: "result" };
   // Checked before uploading, so nobody else leaves an image behind (an update they can't make changes no rows)
   const { data: team } = await supabase.from("teams").select("owner_id").eq("id", teamId).maybeSingle();
-  if (team?.owner_id !== userId) return { error: "Only the team's owner can record what it built." };
+  if (team?.owner_id !== userId) return { error: await say("ownerRecords") };
 
   const image = await uploadImage(supabase, userId, formData.get("image"));
   if (image.error) return { error: image.error };
@@ -1109,7 +1126,7 @@ export async function saveSharedProject(teamId: string, formData: FormData): Pro
     : await supabase.from("team_projects").insert({ ...fields, team_id: teamId });
   // Keep exactly one image: the old one goes once the new one is saved, the new one if saving failed
   if (image.url) await removeImage(supabase, userId, error ? image.url : before?.image_url);
-  if (error) return { error: error.code === "42501" ? "You can record this once the event has ended." : "Couldn't save it. Check the fields and try again." };
+  if (error) return { error: error.code === "42501" ? await say("recordLater") : await say("saveFailedFields") };
   revalidatePath("/", "layout");
   return {};
 }
@@ -1117,9 +1134,9 @@ export async function saveSharedProject(teamId: string, formData: FormData): Pro
 export async function deleteSharedProject(teamId: string): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
   const { data: deleted, error } = await supabase.from("team_projects").delete().eq("team_id", teamId).select("image_url").maybeSingle();
-  if (error) return { error: "Couldn't delete it. Try again." };
+  if (error) return { error: await say("deleteFailed") };
   // The policy keeps it once another member has confirmed it (supabase/shared-projects.sql)
-  if (!deleted) return { error: "A teammate has already put it on their profile, so it can't be deleted. You can still edit it." };
+  if (!deleted) return { error: await say("confirmedKept") };
   await removeImage(supabase, userId, deleted?.image_url);
   revalidatePath("/", "layout");
   return {};
@@ -1154,18 +1171,17 @@ export async function startTwoFactor(): Promise<TwoFactorSetup> {
     if (f.factor_type === "totp" && f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
   }
   const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Authenticator app" });
-  if (error || data.type !== "totp") return { error: "Couldn't start the setup. Try again." };
+  if (error || data.type !== "totp") return { error: await say("setupFailed") };
   return { factorId: data.id, uri: data.totp.uri, secret: data.totp.secret };
 }
 
 const codeOf = (formData: FormData) => field(formData, "code").replace(/\s/g, "");
-const wrongCode = { error: "That code didn't work. Check the time on your phone is right and try again." };
 
 // Checks a code against an authenticator; a right one also verifies this session with it
 async function verifyCode(supabase: Supabase, factorId: string, code: string): Promise<SaveResult> {
-  if (!/^\d{6}$/.test(code)) return { error: "Enter the 6-digit code from your app." };
+  if (!/^\d{6}$/.test(code)) return { error: await say("enterCode") };
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
-  return error ? wrongCode : {};
+  return error ? { error: await say("wrongCode") } : {};
 }
 
 async function verifiedFactor(supabase: Supabase) {
@@ -1189,7 +1205,7 @@ export async function removeTwoFactor(_prev: SaveResult, formData: FormData): Pr
   const result = await verifyCode(supabase, factor.id, codeOf(formData));
   if (result.error) return result;
   const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
-  if (error) return { error: "Couldn't turn it off. Try again." };
+  if (error) return { error: await say("turnOffFailed") };
   revalidatePath("/", "layout");
   return {};
 }
@@ -1215,45 +1231,45 @@ async function adminCall(fn: string, args: Record<string, unknown>): Promise<Sav
   const { supabase } = await requireAdmin();
   const { error } = await supabase.rpc(fn, args);
   // The functions' own refusals are written for people ("Give a reason.", "Already suspended.")
-  if (error) return { error: error.code === "22023" || error.code === "P0002" ? error.message : "Couldn't do that. Try again." };
+  if (error) return { error: error.code === "22023" || error.code === "P0002" ? await fromDb(error.message) : await say("adminFailed") };
   revalidatePath("/", "layout");
   return {};
 }
 
-function reasonOf(formData: FormData, required: boolean): SaveResult & { reason: string } {
+async function reasonOf(formData: FormData, required: boolean): Promise<SaveResult & { reason: string }> {
   const reason = field(formData, "reason");
-  if (required && !reason) return { reason, error: "Give a reason.", field: "reason" };
-  if (reason.length > ADMIN_REASON_MAX) return { reason, error: `Keep the reason to ${ADMIN_REASON_MAX} characters.`, field: "reason" };
+  if (required && !reason) return { reason, error: await say("giveReason"), field: "reason" };
+  if (reason.length > ADMIN_REASON_MAX) return { reason, error: await say("reasonMax", { max: ADMIN_REASON_MAX }), field: "reason" };
   return { reason };
 }
 
 export async function adminHide(kind: ReportKind, targetId: string, _prev: SaveResult, formData: FormData): Promise<SaveResult> {
   await requireAdmin();
-  const { reason, error, field } = reasonOf(formData, true);
+  const { reason, error, field } = await reasonOf(formData, true);
   if (error) return { error, field };
-  if (!isReportKind(kind)) return { error: "Unknown kind." };
+  if (!isReportKind(kind)) return { error: await say("unknownKind") };
   return adminCall("admin_hide", { kind, target: targetId, reason });
 }
 
 export async function adminRestore(kind: ReportKind, targetId: string, _prev: SaveResult, formData: FormData): Promise<SaveResult> {
   await requireAdmin();
-  const { reason, error, field } = reasonOf(formData, false);
+  const { reason, error, field } = await reasonOf(formData, false);
   if (error) return { error, field };
-  if (!isReportKind(kind)) return { error: "Unknown kind." };
+  if (!isReportKind(kind)) return { error: await say("unknownKind") };
   return adminCall("admin_restore", { kind, target: targetId, reason });
 }
 
 // `reportId`: the report this answers; the open reports about its target close too (a team's, when its owner is suspended)
 export async function adminSuspend(personId: string, reportId: string | null, _prev: SaveResult, formData: FormData): Promise<SaveResult> {
   await requireAdmin();
-  const { reason, error, field } = reasonOf(formData, true);
+  const { reason, error, field } = await reasonOf(formData, true);
   if (error) return { error, field };
   return adminCall("admin_suspend", { person: personId, reason, report: reportId });
 }
 
 export async function adminUnsuspend(personId: string, _prev: SaveResult, formData: FormData): Promise<SaveResult> {
   await requireAdmin();
-  const { reason, error, field } = reasonOf(formData, false);
+  const { reason, error, field } = await reasonOf(formData, false);
   if (error) return { error, field };
   return adminCall("admin_unsuspend", { person: personId, reason });
 }
@@ -1261,7 +1277,7 @@ export async function adminUnsuspend(personId: string, _prev: SaveResult, formDa
 // Nothing wrong: every open report about the same thing is dismissed
 export async function adminDismiss(reportId: string, _prev: SaveResult, formData: FormData): Promise<SaveResult> {
   await requireAdmin();
-  const { reason, error, field } = reasonOf(formData, true);
+  const { reason, error, field } = await reasonOf(formData, true);
   if (error) return { error, field };
   return adminCall("admin_dismiss", { report: reportId, reason });
 }

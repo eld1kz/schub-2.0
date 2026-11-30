@@ -2,7 +2,8 @@ import { CalendarDays, Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { openRoles, type Entry, type TeamEvent } from "@/lib/teams";
-import { dateRange, hasEnded, nextDate, today } from "@/lib/opportunities";
+import { dateRange, hasEnded, nextDate, nextLabel, today } from "@/lib/opportunities";
+import { label } from "@/i18n/t";
 import { knownSkills } from "@/lib/skills";
 import { workModeLabel } from "@/lib/languages";
 import { answerInvite, deleteTeam, respondToApplication, withdrawApplication } from "@/app/actions";
@@ -25,6 +26,7 @@ import { TeamRowSlots, type OpenSlotAction } from "../../team-row-slots";
 import { toSlots } from "../../to-slots";
 import { Avatar, Chip, ChipList, MonoLabel, Panel, Row, Section, buttonClass, ToastProvider, AnswerButtons, SubmitButton, ButtonLink, EmptyState } from "@/components/ui";
 import { PersonLink } from "../../person-link";
+import { useLocale, useTranslations } from "next-intl";
 
 type Person = { name: string; headline: string; university: string; skills: string[]; avatar_url: string; open_to_collaborate: boolean; share_photo: boolean } | null;
 export type Application = {
@@ -38,13 +40,17 @@ export type Application = {
   person: Person;
 };
 
+const muted = (c: ReactNode) => <span className="text-muted">{c}</span>;
+const strong = (c: ReactNode) => <span className="font-medium text-foreground">{c}</span>;
+
 const row = "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6";
 
 function Applicant({ id, person, you }: { id: string; person: { name: string; avatar_url: string; open_to_collaborate: boolean } | null; you: boolean }) {
+  const t = useTranslations();
   return (
     <PersonLink id={id} className="flex min-w-0 items-center gap-2 hover:text-accent">
       <Avatar url={person?.avatar_url ?? ""} name={person?.name ?? ""} size="md" ring={person?.open_to_collaborate ? "open" : null} />
-      <span className="truncate text-base font-medium">{you ? "You" : person?.name || "Unnamed"}</span>
+      <span className="truncate text-base font-medium">{you ? t("teams.you") : person?.name || t("common.unnamed")}</span>
     </PersonLink>
   );
 }
@@ -56,10 +62,11 @@ const contactLink = "w-full text-meta font-medium break-words text-accent hover:
 // What goes under a member's slot: their headline, whether you're connected, and how to reach them when you may
 // (contact_for returns nothing otherwise)
 function MemberDetails({ headline, connection, contact }: { headline?: string; connection: boolean; contact?: Contact }) {
+  const t = useTranslations();
   return (
     <>
       {headline && <p className="text-meta leading-snug text-ink2">{headline}</p>}
-      {connection && <p className="text-meta font-medium text-accent">Your connection</p>}
+      {connection && <p className="text-meta font-medium text-accent">{t("teams.whyConnection")}</p>}
       {contact?.telegram && <a href={`https://t.me/${encodeURIComponent(contact.telegram)}`} target="_blank" rel="noreferrer" className={contactLink}>t.me/{contact.telegram}</a>}
       {/* A long address wraps before the @ rather than mid-word */}
       {contact?.email && <a href={`mailto:${contact.email}`} className={contactLink}>{contact.email.split("@")[0]}<wbr />@{contact.email.split("@")[1]}</a>}
@@ -97,7 +104,7 @@ export type Team = {
 // `sharedProject`: what the team built (lib/shared-projects.ts), shown with `award`, the team's best award.
 // `results`: awards linked to the team, best first, shown next to the event they're for
 // `canRecord`: the owner may record it now (the event has ended, or there is none)
-export function TeamView({ team: t, applications, userId, isGuest, connections, contacts = {}, shareVersion, suggestions = {}, sharedProject = null, award, results = [], canRecord = false, hidden = false, report, tabs, pickedRole }: {
+export function TeamView({ team, applications, userId, isGuest, connections, contacts = {}, shareVersion, suggestions = {}, sharedProject = null, award, results = [], canRecord = false, hidden = false, report, tabs, pickedRole }: {
   team: Team;
   applications: Application[];
   userId: string;
@@ -119,9 +126,11 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
   // ?role=: the open slot someone clicked on the way here
   pickedRole?: string;
 }) {
-  const { owner, opportunity } = t;
-  const roles = t.roles;
-  const isOwner = t.owner_id === userId;
+  const t = useTranslations();
+  const locale = useLocale();
+  const { owner, opportunity } = team;
+  const roles = team.roles;
+  const isOwner = team.owner_id === userId;
   // A declined invitation doesn't count: you can still apply (applyToTeam clears it)
   const mine = applications.find((a) => a.user_id === userId && !(a.direction === "invite" && a.status === "declined"));
   const pending = applications.filter((a) => a.status === "pending" && a.direction === "application" && a.user_id !== userId);
@@ -134,7 +143,7 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
   const over = opportunity !== null && hasEnded(opportunity, day);
   const recruiting = over ? [] : open;
   // Newest entry first
-  const entries = t.team_entries
+  const entries = team.team_entries
     .filter((e): e is Entry & { opportunity: TeamEvent } => e.opportunity !== null)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
   // Invitations for a role that was filled meanwhile can't be accepted any more; the owner can still withdraw them
@@ -143,15 +152,15 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
   const byRole = roles.map((role) => ({ role, people: pending.filter((a) => a.role === role) })).filter((g) => g.people.length > 0);
 
   const headlines = new Map(applications.map((a) => [a.user_id, a.person?.headline]));
-  headlines.set(t.owner_id, owner?.headline);
+  headlines.set(team.owner_id, owner?.headline);
   // The team itself: a slot per role, with each member's details under theirs
-  const slots = toSlots({ owner_id: t.owner_id, roles, owner, team_applications: applications }, userId, connections).map((s) => ({
+  const slots = toSlots({ owner_id: team.owner_id, roles, owner, team_applications: applications }, userId, connections).map((s) => ({
     ...s,
     details: s.member && <MemberDetails headline={headlines.get(s.member.id)} connection={connections.has(s.member.id)} contact={contacts[s.member.id]} />,
   }));
 
-  const teamId = t.id;
-  const teamTitle = t.title;
+  const teamId = team.id;
+  const teamTitle = team.title;
 
   const invitePanel = (role: string) => (
     <InvitePanel teamId={teamId} role={role} invites={invited.filter((i) => i.role === role)} suggestions={Object.hasOwn(suggestions, role) ? suggestions[role] : []} />
@@ -171,19 +180,19 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
   function openRoleAction(role: string) {
     if (isOwner) {
       const waiting = pending.filter((a) => a.role === role).length;
-      return <span className="text-sm text-ink2">{waiting > 0 ? `${waiting} ${waiting === 1 ? "applicant" : "applicants"}` : "No applicants yet"}</span>;
+      return <span className="text-sm text-ink2">{waiting > 0 ? t("teams.applicants", { n: waiting }) : t("teams.noApplicants")}</span>;
     }
-    if (isGuest) return <SignInButton label="Sign in to apply" className={buttonClass({ variant: "secondary", size: "sm" })} />;
-    if (mine?.direction === "invite") return mine.role === role && mine.status === "pending" ? <span className="text-sm font-medium text-accent">You&apos;re invited</span> : null;
+    if (isGuest) return <SignInButton label={t("teams.signInToApply")} className={buttonClass({ variant: "secondary", size: "sm" })} />;
+    if (mine?.direction === "invite") return mine.role === role && mine.status === "pending" ? <span className="text-sm font-medium text-accent">{t("teams.youreInvited")}</span> : null;
     if (mine?.role === role && mine.status === "pending") {
       return (
         <span className="flex items-center gap-4">
-          <span className="text-sm font-medium text-accent">You applied</span>
-          <form action={withdrawApplication.bind(null, teamId)}><SubmitButton variant="bare" className="text-sm text-ink2 hover:text-foreground">Withdraw</SubmitButton></form>
+          <span className="text-sm font-medium text-accent">{t("teams.youApplied")}</span>
+          <form action={withdrawApplication.bind(null, teamId)}><SubmitButton variant="bare" className="text-sm text-ink2 hover:text-foreground">{t("teams.withdraw")}</SubmitButton></form>
         </span>
       );
     }
-    if (mine?.role === role && mine.status === "declined") return <span className="text-sm text-muted">Not accepted</span>;
+    if (mine?.role === role && mine.status === "declined") return <span className="text-sm text-muted">{t("teams.notAccepted")}</span>;
     // One application per team
     if (mine) return null;
     return <ApplyButton teamId={teamId} teamTitle={teamTitle} role={role} />;
@@ -195,56 +204,56 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
         <header className="flex animate-enter flex-col gap-3 pb-8 sm:pb-12">
           {opportunity && (
             <MonoLabel as="p" tone="muted">
-              For <Link href={`/opportunities/${opportunity.id}`} className="text-accent hover:underline">{opportunity.title}</Link>
+              {t.rich("teams.for", { a: () => <Link href={`/opportunities/${opportunity.id}`} className="text-accent hover:underline">{opportunity.title}</Link> })}
             </MonoLabel>
           )}
           <div className="flex items-start justify-between gap-4">
-            <h1 className="text-title font-semibold text-balance">{t.title}</h1>
-            {isOwner && <TeamEdit team={t} applications={applications} />}
+            <h1 className="text-title font-semibold text-balance">{team.title}</h1>
+            {isOwner && <TeamEdit team={team} applications={applications} />}
           </div>
           {tabs}
-          {t.idea_status === "open" ? (
-            <IdeaOpen areas={t.focus_areas} />
+          {team.idea_status === "open" ? (
+            <IdeaOpen areas={team.focus_areas} />
           ) : (
-            t.description && <p className="max-w-prose text-base leading-relaxed text-pretty whitespace-pre-wrap">{t.description}</p>
+            team.description && <p className="max-w-prose text-base leading-relaxed text-pretty whitespace-pre-wrap">{team.description}</p>
           )}
-          {(t.languages.length > 0 || t.work_mode) && (
+          {(team.languages.length > 0 || team.work_mode) && (
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink2">
-              {t.languages.length > 0 && <span><span className="text-muted">Team language:</span> <span className="font-medium text-foreground">{t.languages.join(", ")}</span></span>}
-              {t.work_mode && <span><span className="text-muted">Work mode:</span> <span className="font-medium text-foreground">{workModeLabel(t.work_mode)}</span></span>}
+              {team.languages.length > 0 && <span>{t.rich("teams.languageLine", { value: team.languages.map((l) => label(t, "languages", l)).join(", "), m: muted, b: strong })}</span>}
+              {team.work_mode && <span>{t.rich("teams.modeLine", { value: workModeLabel(team.work_mode, t), m: muted, b: strong })}</span>}
             </p>
           )}
           {/* Everyone can share a team; for its owner it's the main thing to do here */}
           <div className="mt-2">
-            <ShareTeamButton teamId={t.id} title={t.title} version={shareVersion} variant={isOwner ? "primary" : "outline"} photos={isOwner ? t.show_photos : undefined} />
+            <ShareTeamButton teamId={team.id} title={team.title} version={shareVersion} variant={isOwner ? "primary" : "outline"} photos={isOwner ? team.show_photos : undefined} />
           </div>
           {invitedMe && (
             <div className="mt-2 flex flex-col gap-3 border-y border-line2 py-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-base">
-                <span className="font-semibold">{owner?.name || "The owner"} invited you to join as {mine.role}.</span>
+                <span className="font-semibold">{t("teams.invitedYou", { name: owner?.name || t("teams.theOwner"), role: label(t, "roles", mine.role) })}</span>
               </p>
               <AnswerButtons accept={answerInvite.bind(null, mine.id, "accepted")} decline={answerInvite.bind(null, mine.id, "declined")} />
             </div>
           )}
           {mine?.status === "accepted" && (
-            <p className="mt-2 text-sm font-semibold">You&apos;re on this team as {mine.role}.</p>
+            <p className="mt-2 text-sm font-semibold">{t("teams.onTeamAs", { role: label(t, "roles", mine.role) })}</p>
           )}
-          <section aria-label="Team" className="mt-4">
+          <section aria-label={t("teams.teamSection")} className="mt-4">
             <Panel enter={1}>
               <TeamRowSlots slots={slots} size="lg" closed={over} open={slotAction} />
             </Panel>
           </section>
         </header>
 
-        <Section title="Open roles" count={recruiting.length}>
+        <Section title={t("teams.openRoles")} count={recruiting.length}>
           {recruiting.length > 0 ? (
             <div className="flex flex-col">
               {recruiting.map((role) => (
-                <div key={role} role="group" aria-label={role} className="flex flex-col gap-3 border-b border-border py-4 first:pt-0">
+                <div key={role} role="group" aria-label={label(t, "roles", role)} className="flex flex-col gap-3 border-b border-border py-4 first:pt-0">
                   <div className={row}>
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="text-lg font-semibold">{role}</span>
-                      {Object.hasOwn(t.role_notes, role) && <span className="text-sm text-ink2">{t.role_notes[role]}</span>}
+                      <span className="text-lg font-semibold">{label(t, "roles", role)}</span>
+                      {Object.hasOwn(team.role_notes, role) && <span className="text-sm text-ink2">{team.role_notes[role]}</span>}
                     </span>
                     {openRoleAction(role)}
                   </div>
@@ -254,20 +263,20 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
             </div>
           ) : over && open.length > 0 ? (
             <p className="max-w-measure text-base text-ink2">
-              {opportunity.title} is over, so the open roles aren&apos;t shown.{isOwner && " Enter the team in another event to recruit again."}
+              {t("teams.overRoles", { event: opportunity.title })}{isOwner && t("teams.overOwner")}
             </p>
           ) : (
-            <p className="text-base text-ink2">All roles are filled.</p>
+            <p className="text-base text-ink2">{t("teams.allRolesFilled")}</p>
           )}
         </Section>
 
         {(entries.length > 0 || isOwner) && (
-          <Section id="events" title="Events" count={entries.length}>
+          <Section id="events" title={t("teams.events")} count={entries.length}>
             {entries.length > 0 ? (
               <div className="flex flex-col">
                 {entries.map((e) => {
                   const o = e.opportunity;
-                  const when = dateRange(o.starts_at, o.ends_at) || nextDate(o, day).label;
+                  const when = dateRange(o.starts_at, o.ends_at, t, locale) || nextLabel(nextDate(o, day), t, locale);
                   const result = results.find((a) => a.opportunity_id === o.id);
                   return (
                     <div key={o.id} role="group" aria-label={o.title} className="flex flex-col gap-3 border-b border-border py-4 first:pt-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
@@ -277,7 +286,7 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
                         {result && <Placement placement={result.placement} className="mt-1" />}
                       </div>
                       {isOwner ? (
-                        <EntryStatusControl entryId={e.id} teamTitle={t.title} event={o} status={e.status} userId={userId} />
+                        <EntryStatusControl entryId={e.id} teamTitle={team.title} event={o} status={e.status} userId={userId} />
                       ) : (
                         <EntryStatusLabel status={e.status} />
                       )}
@@ -286,53 +295,53 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
                 })}
               </div>
             ) : (
-              <EmptyState icon={CalendarDays} action={<ButtonLink href="/opportunities" variant="secondary" size="sm">Browse events</ButtonLink>}>
-                Not in any event yet. Open an event and choose Enter your team.
+              <EmptyState icon={CalendarDays} action={<ButtonLink href="/opportunities" variant="secondary" size="sm">{t("teams.browseEvents")}</ButtonLink>}>
+                {t("teams.noEvents")}
               </EmptyState>
             )}
           </Section>
         )}
 
         {(sharedProject || isOwner) && (
-          <Section id="built" title="What we built" owner={isOwner} edit={isOwner && sharedProject && <SharedProjectEdit teamId={t.id} project={sharedProject} trigger="edit" />}>
+          <Section id="built" title={t("teams.built")} owner={isOwner} edit={isOwner && sharedProject && <SharedProjectEdit teamId={team.id} project={sharedProject} trigger="edit" />}>
             {sharedProject ? (
               <SharedProjectBody project={sharedProject} award={award} showTeam={false} />
             ) : canRecord ? (
               <div className="flex flex-col items-start gap-3">
-                <p className="max-w-measure text-base text-ink2">Record what the team built. It goes on the profile of everyone who confirms, with who built it.</p>
-                <SharedProjectEdit teamId={t.id} trigger="button" />
+                <p className="max-w-measure text-base text-ink2">{t("teams.recordHint")}</p>
+                <SharedProjectEdit teamId={team.id} trigger="button" />
               </div>
             ) : (
-              <p className="max-w-measure text-base text-ink2">Once {opportunity?.title ?? "the event"} is over, you can record what the team built here.</p>
+              <p className="max-w-measure text-base text-ink2">{opportunity ? t("teams.recordLater", { event: opportunity.title }) : t("teams.recordLaterAny")}</p>
             )}
           </Section>
         )}
 
         {isOwner && (
-          <Section id="applications" title="Applications" count={pending.length}>
+          <Section id="applications" title={t("teams.applications")} count={pending.length}>
             {stale.length > 0 && (
               <div className="mb-6">
-                <h3 className="border-b border-line2 pb-2 text-sm font-semibold">Invitations for filled roles</h3>
+                <h3 className="border-b border-line2 pb-2 text-sm font-semibold">{t("teams.staleInvites")}</h3>
                 <InvitePanel teamId={teamId} role="" invites={stale} suggestions={[]} showRole />
               </div>
             )}
             {byRole.length === 0 ? (
-              <EmptyState icon={Inbox} action={<ButtonLink href="/people" variant="secondary" size="sm">Browse people</ButtonLink>}>
-                Nobody has applied yet. People see your open roles on the Teams page.
+              <EmptyState icon={Inbox} action={<ButtonLink href="/people" variant="secondary" size="sm">{t("teams.browsePeople")}</ButtonLink>}>
+                {t("teams.nobodyApplied")}
               </EmptyState>
             ) : (
               <div className="flex flex-col gap-8">
                 {byRole.map((g) => (
                   <div key={g.role}>
                     <h3 className="border-b border-line2 pb-2 text-sm font-semibold">
-                      {g.role} <span className="font-normal text-muted">{g.people.length}</span>
+                      {label(t, "roles", g.role)} <span className="font-normal text-muted">{g.people.length}</span>
                     </h3>
                     {g.people.map((a) => (
                       <Row
                         key={a.id}
                         stack
                         actions={
-                          <AnswerButtons accept={respondToApplication.bind(null, t.id, a.id, "accepted")} decline={respondToApplication.bind(null, t.id, a.id, "declined")} />
+                          <AnswerButtons accept={respondToApplication.bind(null, team.id, a.id, "accepted")} decline={respondToApplication.bind(null, team.id, a.id, "declined")} />
                         }
                       >
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -342,7 +351,7 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
                         {a.note && <p className="max-w-measure text-base leading-normal">{a.note}</p>}
                         {knownSkills(a.person?.skills ?? []).length > 0 && (
                           <ChipList>
-                            {knownSkills(a.person?.skills ?? []).slice(0, 6).map((s) => <Chip key={s}>{s}</Chip>)}
+                            {knownSkills(a.person?.skills ?? []).slice(0, 6).map((s) => <Chip key={s}>{label(t, "skills", s)}</Chip>)}
                           </ChipList>
                         )}
                       </Row>
@@ -355,8 +364,8 @@ export function TeamView({ team: t, applications, userId, isGuest, connections, 
         )}
 
         {isOwner && !hidden && (
-          <form action={deleteTeam.bind(null, t.id)} className="border-t border-line2 pt-6">
-            <SubmitButton variant="bare" className="text-sm text-ink2 hover:text-danger">Delete team</SubmitButton>
+          <form action={deleteTeam.bind(null, team.id)} className="border-t border-line2 pt-6">
+            <SubmitButton variant="bare" className="text-sm text-ink2 hover:text-danger">{t("teams.delete")}</SubmitButton>
           </form>
         )}
         {report && <footer className="border-t border-line2 pt-4 text-sm text-ink2">{report}</footer>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { goingLabel, tallyGoing } from "./connections";
+import { tallyGoing } from "./connections";
 
 describe("tallyGoing", () => {
   const connections = new Set(["a", "b"]);
@@ -18,12 +18,5 @@ describe("tallyGoing", () => {
     const going = tallyGoing([{ opportunity_id: "o2", user_id: "b" }, { opportunity_id: "o3", user_id: "stranger" }], [], connections);
     expect(going.get("o2")?.onTeam).toBe(false);
     expect(going.has("o3")).toBe(false);
-  });
-});
-
-describe("goingLabel", () => {
-  it("agrees with the count", () => {
-    expect(goingLabel(1)).toBe("1 of your connections is going");
-    expect(goingLabel(2)).toBe("2 of your connections are going");
   });
 });

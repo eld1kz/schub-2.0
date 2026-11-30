@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Combobox, FieldLabel, type ComboboxHandle, FieldError } from "@/components/ui";
+import { useLocale, useTranslations } from "next-intl";
+import { monthNames } from "@/i18n/months";
 
-const monthOptions = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, i) => ({ value: String(i + 1).padStart(2, "0"), label: m }));
 const yearsAhead = 3;
 
 const daysIn = (year: string, month: string) => (year && month ? new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate() : 31);
@@ -13,6 +14,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 // A half-picked date blocks the form; so does `error`, a check from the form (like dates out of order).
 // `initial` (YYYY-MM-DD) is where it starts, for a form filled from a link or an edit.
 export function DateField({ name, label, onChange, error, initial = "" }: { name: string; label: string; onChange: (value: string) => void; error?: string; initial?: string }) {
+  const t = useTranslations("opportunities");
+  const locale = useLocale();
   const thisYear = new Date().getFullYear();
   const [parts, setParts] = useState(() => {
     const [year = "", month = "", day = ""] = /^\d{4}-\d{2}-\d{2}$/.test(initial) ? initial.split("-") : [];
@@ -23,7 +26,8 @@ export function DateField({ name, label, onChange, error, initial = "" }: { name
   const filled = [parts.year, parts.month, parts.day].filter(Boolean).length;
   const value = filled === 3 ? `${parts.year}-${parts.month}-${parts.day}` : "";
   const partial = filled > 0 && filled < 3;
-  const message = partial ? "Pick the month, day and year, or clear them." : error;
+  const message = partial ? t("partialDate") : error;
+  const monthOptions = monthNames(locale).map((m, i) => ({ value: pad(i + 1), label: m }));
 
   useEffect(() => {
     first.current?.setCustomValidity(message ?? "");
@@ -46,9 +50,9 @@ export function DateField({ name, label, onChange, error, initial = "" }: { name
       <FieldLabel as="legend">{label}</FieldLabel>
       <input type="hidden" name={name} value={value} />
       <div className="grid grid-cols-3 gap-3">
-        <Combobox label={`${label} month`} placeholder="Month" value={parts.month} onChange={(month) => update({ month })} options={monthOptions} ref={first} required={false} />
-        <Combobox label={`${label} day`} placeholder="Day" value={parts.day} onChange={(day) => update({ day })} options={days} required={false} />
-        <Combobox label={`${label} year`} placeholder="Year" value={parts.year} onChange={(year) => update({ year })} options={years} required={false} />
+        <Combobox label={t("dateMonth", { label })} placeholder={t("month")} value={parts.month} onChange={(month) => update({ month })} options={monthOptions} ref={first} required={false} />
+        <Combobox label={t("dateDay", { label })} placeholder={t("day")} value={parts.day} onChange={(day) => update({ day })} options={days} required={false} />
+        <Combobox label={t("dateYear", { label })} placeholder={t("year")} value={parts.year} onChange={(year) => update({ year })} options={years} required={false} />
       </div>
       <FieldError field={name} message={message} />
     </fieldset>

@@ -29,6 +29,19 @@ The repo has two apps on the same Supabase project:
   Tests never touch the real project. Known open issues are `it.fails` tests marked KNOWN ISSUE.
 - CI (`.github/workflows/ci.yml`) runs lint, types and all four test suites on every push and pull request.
 
+## Languages
+The interface is in English and Russian (next-intl, no language in the URL). `src/i18n/`: the cookie `locale`, else the
+browser's first language (ru, kk, uz, ky, be get Russian), saved on the profile too (`locale.sql`: `set_my_locale`,
+`my_locale`; the sign-in callback syncs them). The switcher is `app/language-switch.tsx`.
+- Every word of UI goes in `messages/en.json` and `ru.json` (Russian uses "ты", with one/few/many plurals); the
+  `i18n/no-ui-text` lint rule fails on hardcoded text. Text helpers in `lib/` take a translator (`i18n/t.ts`).
+- Stored values (roles, skills, languages, placements...) stay English in the database and are shown through `label()`
+  and `lists.*`. What people write is never translated.
+- Database triggers and refusals stay English: `lib/notification-text.ts` and `lib/db-errors.ts` translate them
+  when shown. A new `format()` or `raise exception` needs a pattern or a `dbErrors` message (tests check).
+- Share images and link previews take their language from the team: Korean or Russian when its title and roles are
+  mostly Hangul or Cyrillic, else English (`lib/story-text.ts`).
+
 ## Error tracking
 Sentry (`lib/sentry.ts`, `instrumentation.ts`, `instrumentation-client.ts`, `app/global-error.tsx`): errors only,
 no tracing or session replay, off unless `NEXT_PUBLIC_SENTRY_DSN` is set. The only personal data sent is the user
@@ -121,7 +134,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos` → `feedback`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos` → `feedback` → `locale`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -129,7 +142,7 @@ Tables:
 - `profiles` — name, headline, university, graduation_year, bio, skills[], interests[],
   looking_for[], goals[], open_to_collaborate (the "Open to a team" switch: a green ring on avatars),
   wanted_roles[] (from `lib/roles.ts`), languages[], hours_per_week, work_mode, city (`lib/languages.ts`),
-  avatar_url, share_photo ("Allow my photo in share images", off by default), github, linkedin, website, telegram, email, hidden_at (set only by an admin; row level security
+  avatar_url, share_photo ("Allow my photo in share images", off by default), github, linkedin, website, telegram, email, locale (interface language, not selectable), hidden_at (set only by an admin; row level security
   shows a hidden profile, and everything of theirs, only to them and admins; their accepted memberships stay
   readable, so the slot shows as taken with nobody in it; `moderation.sql`)
 - `experiences` — role, company, type, location, remote, start/end (1st of the month), description, skills[]

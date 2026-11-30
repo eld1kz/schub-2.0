@@ -1,3 +1,6 @@
+import { intlLocale } from "@/i18n/locale";
+import type { T } from "@/i18n/t";
+
 export type Project = {
   id: string;
   title: string;
@@ -76,18 +79,18 @@ export function toLink(value: string, handleBase?: string) {
 }
 
 // "Mar 2025"
-export const formatMonth = (day: string) => new Date(day).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+export const formatMonth = (day: string, locale = "en") => new Date(day).toLocaleDateString(intlLocale(locale), { month: "short", year: "numeric", timeZone: "UTC" });
 
 // "Mar 2025 – Present · 1 yr 9 mos". The length counts the first and last month, like LinkedIn.
 // `now` is today for entries without an end.
-export function formatPeriod(start: string, end: string | null, now = new Date()) {
+export function formatPeriod(start: string, end: string | null, t: T, locale = "en", now = new Date()) {
   const from = new Date(start);
   const to = end ? new Date(end) : now;
   const months = Math.max(0, (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth() + 1);
   const years = Math.floor(months / 12);
   const rest = months % 12;
-  const length = [years > 0 && `${years} ${years === 1 ? "yr" : "yrs"}`, rest > 0 && `${rest} ${rest === 1 ? "mo" : "mos"}`].filter(Boolean).join(" ");
-  return `${formatMonth(start)} – ${end ? formatMonth(end) : "Present"}${length ? ` · ${length}` : ""}`;
+  const length = [years > 0 && t("dates.years", { n: years }), rest > 0 && t("dates.months", { n: rest })].filter(Boolean).join(" ");
+  return `${formatMonth(start, locale)} – ${end ? formatMonth(end, locale) : t("dates.present")}${length ? ` · ${length}` : ""}`;
 }
 
 // Current roles first, then the newest start first

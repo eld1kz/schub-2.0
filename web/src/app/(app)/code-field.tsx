@@ -1,9 +1,11 @@
 import { Field, Input } from "@/components/ui";
+import { useTranslations } from "next-intl";
 
 // The 6-digit code from an authenticator app: in two-factor setup (/settings) and the admin code screen
-export function CodeField({ id, label = "6-digit code" }: { id: string; label?: string }) {
+export function CodeField({ id, label }: { id: string; label?: string }) {
+  const t = useTranslations("settings");
   return (
-    <Field id={id} label={label}>
+    <Field id={id} label={label ?? t("code")}>
       <Input
         id={id}
         name="code"

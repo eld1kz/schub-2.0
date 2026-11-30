@@ -1,3 +1,4 @@
+import { tEn } from "@/i18n/testing";
 import { describe, expect, it } from "vitest";
 import { checklist, firstRoom, offerSubmitted, roomDue, roomFrozen, type Room, type TaskRow } from "./room";
 
@@ -11,16 +12,16 @@ const room = (fields: Partial<Room> & { dates?: { deadline?: string; starts_at?:
 
 describe("checklist", () => {
   it("shows the status's templates before anyone touches them, without registering for an own project", () => {
-    expect(checklist([], "going", false).map((t) => t.ref)).toEqual([{ template: "kickoff" }, { template: "register" }, { template: "idea" }]);
-    expect(checklist([], "going", true).map((t) => t.ref)).toEqual([{ template: "idea" }, { template: "plan" }, { template: "build" }, { template: "submit" }]);
+    expect(checklist([], "going", false, false, tEn).map((t) => t.ref)).toEqual([{ template: "kickoff" }, { template: "register" }, { template: "idea" }]);
+    expect(checklist([], "going", true, false, tEn).map((t) => t.ref)).toEqual([{ template: "idea" }, { template: "plan" }, { template: "build" }, { template: "submit" }]);
   });
 
   it("puts picking the idea first while it's open, in place of the idea-and-scope task, and drops it after", () => {
-    expect(checklist([], "going", false, true).map((t) => t.key)).toEqual(["pick_idea", "kickoff", "register"]);
-    expect(checklist([], "going", true, true).map((t) => t.key)).toEqual(["pick_idea", "plan", "build", "submit"]);
+    expect(checklist([], "going", false, true, tEn).map((t) => t.key)).toEqual(["pick_idea", "kickoff", "register"]);
+    expect(checklist([], "going", true, true, tEn).map((t) => t.key)).toEqual(["pick_idea", "plan", "build", "submit"]);
     const picked = [row({ template_key: "pick_idea", done: true, removed: true })];
-    expect(checklist(picked, "going", false, true)[0]).toMatchObject({ key: "pick_idea", fixed: true, done: true });
-    expect(checklist(picked, "going", false).map((t) => t.key)).toEqual(["kickoff", "register", "idea"]);
+    expect(checklist(picked, "going", false, true, tEn)[0]).toMatchObject({ key: "pick_idea", fixed: true, done: true });
+    expect(checklist(picked, "going", false, false, tEn).map((t) => t.key)).toEqual(["kickoff", "register", "idea"]);
   });
 
   it("keeps what was ticked at an earlier status, hides what was removed, and puts own tasks last", () => {
@@ -31,7 +32,7 @@ describe("checklist", () => {
       row({ id: "gone", template_key: "plan", removed: true }),
       row({ id: "built", template_key: "build", assignee: "u" }),
     ];
-    expect(checklist(rows, "registered", false).map((t) => t.title)).toEqual(["Build a working demo", "Submit", "Register on the official page", "Slides"]);
+    expect(checklist(rows, "registered", false, false, tEn).map((t) => t.title)).toEqual(["Build a working demo", "Submit", "Register on the official page", "Slides"]);
   });
 
   it("offers to set Submitted once Submit is ticked, until it is", () => {

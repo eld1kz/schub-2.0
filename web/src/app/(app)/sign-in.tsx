@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { buttonClass } from "@/components/ui";
+import { useTranslations } from "next-intl";
 
 // Goes to /login, which brings people back to this page after they sign in
-export function SignInButton({ label = "Sign in", className = buttonClass() }: { label?: string; className?: string }) {
+export function SignInButton({ label, className = buttonClass() }: { label?: string; className?: string }) {
+  const t = useTranslations("common");
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const next = pathname + (search ? `?${search}` : "");
-  return <Link href={`/login?next=${encodeURIComponent(next)}`} className={className}>{label}</Link>;
+  return <Link href={`/login?next=${encodeURIComponent(next)}`} className={className}>{label ?? t("signIn")}</Link>;
 }
 
 // Shown in place of a form guests can't use
