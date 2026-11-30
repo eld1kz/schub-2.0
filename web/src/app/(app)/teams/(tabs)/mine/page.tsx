@@ -11,6 +11,8 @@ import { TeamList } from "../../../team-list";
 import { TeamRowSlots } from "../../../team-row-slots";
 import { toSlots } from "../../../to-slots";
 import { Row, AnswerButtons, SubmitButton, ButtonLink, EmptyState, Section } from "@/components/ui";
+import { getTranslations } from "next-intl/server";
+import { label } from "@/i18n/t";
 
 export const instant = false;
 
@@ -40,6 +42,7 @@ function TeamRow({ teamId, title, children, action, slots }: { teamId: string; t
 
 // Invitations waiting for your answer, teams you run, teams you're on, and applications still waiting or recently declined
 export default async function YourTeamsPage() {
+  const t = await getTranslations();
   const { supabase, userId, isGuest } = await requireUser();
   const [owned, applications, declines, awarded, connections] = await Promise.all([
     supabase.from("teams").select(teamSummaryColumns).eq("owner_id", userId).order("created_at", { ascending: false }),
@@ -77,14 +80,14 @@ export default async function YourTeamsPage() {
 
   if (invitations.length === 0 && running.length === 0 && memberOf.length === 0 && pendingOrDeclined.length === 0) {
     return (
-      <EmptyState icon={Users} action={<ButtonLink href="/teams" variant="secondary" size="sm">Find teams</ButtonLink>}>You&apos;re not on any team yet.</EmptyState>
+      <EmptyState icon={Users} action={<ButtonLink href="/teams" variant="secondary" size="sm">{t("teams.find")}</ButtonLink>}>{t("teams.notOnAny")}</EmptyState>
     );
   }
 
   return (
     <div>
       {invitations.length > 0 && (
-        <Section stacked title="Invitations" count={invitations.length}>
+        <Section stacked title={t("teams.invitations")} count={invitations.length}>
           {invitations.map((a) => (
             <TeamRow
               key={a.id}
@@ -95,35 +98,35 @@ export default async function YourTeamsPage() {
                 <AnswerButtons
                   accept={answerInvite.bind(null, a.id, "accepted")}
                   decline={answerInvite.bind(null, a.id, "declined")}
-                  acceptLabel={`Accept the invitation to ${a.team?.title ?? ""}`}
-                  declineLabel={`Decline the invitation to ${a.team?.title ?? ""}`}
+                  acceptLabel={t("teams.acceptInvite", { team: a.team?.title ?? "" })}
+                  declineLabel={t("teams.declineInvite", { team: a.team?.title ?? "" })}
                 />
               }
             >
-              <span className="text-foreground">{a.role}</span> · Invited by {a.team?.owner?.name || "Unnamed"}
+              <span className="text-foreground">{label(t, "roles", a.role)}</span> · {t("teams.invitedBy", { name: a.team?.owner?.name || t("common.unnamed") })}
             </TeamRow>
           ))}
         </Section>
       )}
 
       {running.length > 0 && (
-        <Section stacked title="Running" count={running.length}>
+        <Section stacked title={t("teams.running")} count={running.length}>
           <TeamList teams={running} userId={userId} awarded={awarded} connections={connections} share empty="" />
         </Section>
       )}
 
       {memberOf.length > 0 && (
-        <Section stacked title="Member of" count={memberOf.length}>
+        <Section stacked title={t("teams.memberOf")} count={memberOf.length}>
           {memberOf.map((a) => (
             <TeamRow key={a.id} teamId={a.team_id} slots={slots(a.team)} title={a.team?.title ?? ""}>
-              <span className="text-foreground">{a.role}</span> · Started by {a.team?.owner?.name || "Unnamed"}
+              <span className="text-foreground">{label(t, "roles", a.role)}</span> · {t("teams.startedBy", { name: a.team?.owner?.name || t("common.unnamed") })}
             </TeamRow>
           ))}
         </Section>
       )}
 
       {pendingOrDeclined.length > 0 && (
-        <Section stacked title="Applications" count={pendingOrDeclined.length}>
+        <Section stacked title={t("teams.applications")} count={pendingOrDeclined.length}>
           {pendingOrDeclined.map((a) => (
             <TeamRow
               key={a.id}
@@ -131,11 +134,11 @@ export default async function YourTeamsPage() {
               slots={slots(a.team)}
               title={a.team?.title ?? ""}
               action={a.status === "pending" && (
-                <form action={withdrawApplication.bind(null, a.team_id)}><SubmitButton variant="quiet" size="sm">Withdraw</SubmitButton></form>
+                <form action={withdrawApplication.bind(null, a.team_id)}><SubmitButton variant="quiet" size="sm">{t("teams.withdraw")}</SubmitButton></form>
               )}
             >
-              {a.role} ·{" "}
-              {a.status === "pending" ? <span className="font-medium text-accent">Pending</span> : <span className="text-muted">Declined</span>}
+              {label(t, "roles", a.role)} ·{" "}
+              {a.status === "pending" ? <span className="font-medium text-accent">{t("teams.pending")}</span> : <span className="text-muted">{t("teams.declined")}</span>}
             </TeamRow>
           ))}
         </Section>

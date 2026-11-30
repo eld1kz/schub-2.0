@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ComboboxPanel, type ComboboxOption } from "./combobox-panel";
 import { Modal, ModalGrabber, ModalHeader } from "./modal";
+import { useTranslations } from "next-intl";
 
 // A search over everything, with ⌘K: a field and a grouped list, in a box from sm up and a sheet on phones
 // (DESIGN.md). Arrows move, Enter chooses, Escape closes. The caller filters `options` by `query`.
@@ -16,6 +17,7 @@ export function CommandPalette({ open, onClose, label, query, onQuery, options, 
   options: ComboboxOption[];
   onChoose: (value: string) => void;
 }) {
+  const t = useTranslations();
   const [active, setActive] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -40,10 +42,10 @@ export function CommandPalette({ open, onClose, label, query, onQuery, options, 
   }
 
   return (
-    <Modal open={open} dialogRef={dialog} onClose={onClose} label="Search and jump to" width="measure" scroll={false}>
+    <Modal open={open} dialogRef={dialog} onClose={onClose} label={t("ui.searchJump")} width="measure" scroll={false}>
       <div className="flex h-[80dvh] flex-col pb-safe sm:h-[440px]">
         <ModalGrabber />
-        <ModalHeader title="Search" onClose={() => dialog.current?.close()} />
+        <ModalHeader title={t("common.search")} onClose={() => dialog.current?.close()} />
         <ComboboxPanel
           id="palette"
           label={label}

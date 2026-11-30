@@ -7,7 +7,8 @@ import { today } from "@/lib/opportunities";
 import { inviteSuggestions, type Candidate } from "@/lib/invites";
 import { sharedProjectColumns, type SharedProject } from "@/lib/shared-projects";
 import { awardColumns, byRank, formedOnSchub, type Award } from "@/lib/awards";
-import { storyLang, storyText, storyVersion } from "@/lib/story";
+import { storyLang, storyVersion } from "@/lib/story";
+import { previewDescription } from "@/lib/story-text";
 import { adminAccess } from "@/lib/admin";
 import { ReportLink } from "../../report-link";
 import { TeamView, type Application, type Team } from "./team-view";
@@ -25,14 +26,9 @@ export async function generateMetadata(props: PageProps<"/teams/[id]">): Promise
   if (!data) return {};
   const team = withCurrentEvent(data as unknown as PublicTeam, today());
   const open = openRoles(team);
-  // Same language as the image: Korean when the title and roles are mostly Hangul
+  // Same language as the image: from the team's title and roles
   const lang = storyLang([team.title, ...team.roles]);
-  const description = [
-    ...(lang === "ko"
-      ? [open.length > 0 ? `모집 중: ${open.join(", ")}` : "팀 구성 완료", team.opportunity?.title ?? "자체 프로젝트"]
-      : [open.length > 0 ? `Needs: ${open.join(", ")}` : "All roles filled", team.opportunity ? `For ${team.opportunity.title}` : "Own project"]),
-    ...(team.idea_status === "open" ? [storyText[lang].ideaOpen] : []),
-  ].join(" · ");
+  const description = previewDescription(open, team.opportunity?.title ?? null, team.idea_status === "open", lang);
   const image = { url: `/teams/${id}/og.png?v=${storyVersion(team)}`, width: 1200, height: 630, alt: `${team.title}: ${description}` };
   return {
     title: `${team.title} · Schub`,

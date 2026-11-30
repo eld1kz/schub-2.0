@@ -60,6 +60,3 @@ export async function connectionsGoing(supabase: Client, connections: Set<string
   ];
   return tallyGoing(looking.data ?? [], onTeams, connections);
 }
-
-// "2 of your connections are going"
-export const goingLabel = (n: number) => `${n} of your connections ${n === 1 ? "is" : "are"} going`;

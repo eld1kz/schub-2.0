@@ -7,6 +7,7 @@ import { ComboboxPanel, type ComboboxOption } from "./combobox-panel";
 import { inputClass, inputHeight } from "./field";
 import { Modal, ModalGrabber, ModalHeader } from "./modal";
 import { useLinger } from "./use-linger";
+import { useTranslations } from "next-intl";
 
 // What a form can do with one: send the focus to it, or block submitting with a message
 export type ComboboxHandle = { focus: () => void; setCustomValidity: (message: string) => void };
@@ -40,6 +41,7 @@ export function Combobox({ id, name, label, labelled = false, placeholder, value
   small?: boolean;
   disabled?: boolean;
 }) {
+  const t = useTranslations("ui");
   const uid = useId();
   const rows = placeholder !== undefined && !required ? [{ value: "", label: placeholder }, ...options] : options;
   const fallback = placeholder === undefined ? (options[0]?.value ?? "") : "";
@@ -274,7 +276,7 @@ export function Combobox({ id, name, label, labelled = false, placeholder, value
         <Modal
           open={open !== null}
           dialogRef={dialog}
-          label={`Pick: ${label}`}
+          label={t("pickLabel", { label })}
           onClose={() => {
             setOpen(null);
             trigger.current?.focus();

@@ -6,6 +6,9 @@ import { DeleteAccount } from "./delete-account";
 import { PageHeader, Section, SubmitButton } from "@/components/ui";
 import { TwoFactor } from "./two-factor";
 import { SavedSwitch } from "../saved-switch";
+import { LanguageSwitch } from "../../language-switch";
+import { dbError } from "@/lib/db-errors";
+import { getTranslations } from "next-intl/server";
 
 export const instant = false;
 
@@ -16,8 +19,10 @@ const providers = [
 
 // Your account: how you sign in, two-factor authentication, signing out, and deleting it
 export default async function SettingsPage() {
+  const t = await getTranslations("settings");
+  const root = await getTranslations();
   const { supabase, userId, isGuest } = await requireUser();
-  if (isGuest) return <SignInPrompt text="Sign in to see your account settings." />;
+  if (isGuest) return <SignInPrompt text={t("signInToSee")} />;
   const [{ data: auth }, { data: blocked }, { data: factors }, { data: me }] = await Promise.all([
     supabase.auth.getUser(),
     supabase.rpc("my_account_deletion_blocker"),
@@ -28,37 +33,41 @@ export default async function SettingsPage() {
 
   return (
     <div className="max-w-column">
-      <PageHeader title="Settings" className="pb-8" />
+      <PageHeader title={t("title")} className="pb-8" />
 
-      <Section title="Account">
+      <Section title={t("account")}>
         <div className="flex flex-col gap-3">
-          <KeyValue label="Email">{auth.user?.email || "None"}</KeyValue>
+          <KeyValue label={root("common.email")}>{auth.user?.email || t("none")}</KeyValue>
           {providers.map(([id, name]) => (
             <KeyValue key={id} label={name}>
-              {linked.has(id) ? <span className="font-medium">Linked</span> : <span className="text-muted">Not linked</span>}
+              {linked.has(id) ? <span className="font-medium">{t("linked")}</span> : <span className="text-muted">{t("notLinked")}</span>}
             </KeyValue>
           ))}
           <form action={signOut} className="pt-2">
-            <SubmitButton variant="secondary">Sign out</SubmitButton>
+            <SubmitButton variant="secondary">{root("nav.signOut")}</SubmitButton>
           </form>
         </div>
       </Section>
 
-      <Section title="Share images">
+      <Section title={t("language")}>
+        <LanguageSwitch />
+      </Section>
+
+      <Section title={t("shareImages")}>
         <div className="flex max-w-measure flex-col gap-2">
-          <SavedSwitch name="share_photo" label="Allow my photo in share images" on={me?.share_photo === true} save={setSharePhoto} />
-          <p className="text-meta text-ink2">Share images of your teams show your initials. With this on, a team&apos;s owner can show your photo instead.</p>
+          <SavedSwitch name="share_photo" label={t("allowPhoto")} on={me?.share_photo === true} save={setSharePhoto} />
+          <p className="text-meta text-ink2">{t("shareHint")}</p>
         </div>
       </Section>
 
-      <Section title="Two-factor authentication">
+      <Section title={t("twoFactor")}>
         <TwoFactor on={(factors?.totp ?? []).some((f) => f.status === "verified")} />
       </Section>
 
-      <Section title="Danger zone">
+      <Section title={t("danger")}>
         <div className="flex flex-col gap-2">
-          <p className="text-base text-ink2">Delete your account and everything on it. Teams you own go to a teammate.</p>
-          <DeleteAccount blocked={(blocked as string | null) ?? ""} />
+          <p className="text-base text-ink2">{t("deleteHint")}</p>
+          <DeleteAccount blocked={blocked ? dbError(blocked as string, root) : ""} />
         </div>
       </Section>
     </div>

@@ -6,9 +6,6 @@ export const PLACEMENTS = ["Winner", "1st", "2nd", "3rd", "Track winner", "Speci
 export const AWARD_DESCRIPTION_MAX = 300;
 export const AWARD_TEAMMATES_MAX = 10;
 
-// "1st" reads "1st place"; the rest read as they are
-export const placementLabel = (placement: string) => (["1st", "2nd", "3rd"].includes(placement) ? `${placement} place` : placement);
-
 export type AwardPerson = { id: string; name: string; avatar_url: string };
 
 export type Award = {

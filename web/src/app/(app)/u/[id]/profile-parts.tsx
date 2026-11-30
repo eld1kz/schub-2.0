@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { formatPeriod, type Experience } from "@/lib/portfolio";
 import { today } from "@/lib/opportunities";
 import { Chip, ChipList, MonoLabel, TimelineEntry } from "@/components/ui";
+import { useLocale, useTranslations } from "next-intl";
+import { label } from "@/i18n/t";
 
 // The profile's own pieces, built from src/components/ui
 
@@ -31,15 +33,16 @@ export function KeyValue({ label, children }: { label: string; children: ReactNo
 
 // Skills by category, spaced like timeline entries: a mono caps label, then the skills with where each is used
 export function SkillRows({ groups }: { groups: { name: string; skills: { name: string; uses: string; top: boolean }[] }[] }) {
+  const t = useTranslations();
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
       {groups.map((g) => (
         <div key={g.name} className="flex flex-col gap-2">
-          <MonoLabel className="sm:text-meta">{g.name}</MonoLabel>
+          <MonoLabel className="sm:text-meta">{label(t, "skillGroups", g.name)}</MonoLabel>
           <ChipList className="gap-2">
             {g.skills.map((s) => (
               <Chip key={s.name} size="md" className={s.top ? "font-medium" : ""}>
-                {s.name}
+                {label(t, "skills", s.name)}
                 {s.uses && <span className="ml-2 text-meta font-normal text-muted">{s.uses}</span>}
               </Chip>
             ))}
@@ -52,13 +55,15 @@ export function SkillRows({ groups }: { groups: { name: string; skills: { name: 
 
 // One Experience entry on the timeline; current roles fill the dot with the accent. `edit`: the owner's pencil
 export function ExperienceEntry({ experience: e, edit }: { experience: Omit<Experience, "id">; edit?: ReactNode }) {
+  const t = useTranslations();
+  const locale = useLocale();
   return (
     <TimelineEntry
-      period={formatPeriod(e.start_date, e.end_date, new Date(today()))}
+      period={formatPeriod(e.start_date, e.end_date, t, locale, new Date(today()))}
       title={e.role}
-      meta={[e.company, e.type, e.location, e.remote && "Remote"].filter(Boolean).join(" · ")}
+      meta={[e.company, e.type && label(t, "experienceTypes", e.type), e.location, e.remote && t("profile.remote")].filter(Boolean).join(" · ")}
       description={e.description}
-      chips={e.skills}
+      chips={e.skills.map((s) => label(t, "skills", s))}
       current={!e.end_date}
       edit={edit}
     />

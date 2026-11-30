@@ -4,9 +4,11 @@ import { Icon } from "@/components/ui";
 import { Bell } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 // The bell and its dropdown. Opening it refetches the list; it closes on navigation or a click outside.
 export function NotificationMenu({ unread, children }: { unread: boolean; children: ReactNode }) {
+  const t = useTranslations("notifications");
   const ref = useRef<HTMLDetailsElement>(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -29,7 +31,7 @@ export function NotificationMenu({ unread, children }: { unread: boolean; childr
 
   return (
     <details ref={ref} suppressHydrationWarning className="motion-menu relative" onToggle={(e) => e.currentTarget.open && router.refresh()}>
-      <summary aria-label={unread ? "Notifications, some unread" : "Notifications"} className="relative block cursor-pointer list-none text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+      <summary aria-label={unread ? t("unread") : t("title")} className="relative block cursor-pointer list-none text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
         <Icon icon={Bell} />
         {unread && <span className="absolute -top-0.5 -right-0.5 h-2 w-2 animate-pop rounded-full bg-danger" />}
       </summary>

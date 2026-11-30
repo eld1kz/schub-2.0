@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { IconButton } from "./button";
 import { useLinger } from "./use-linger";
+import { useTranslations } from "next-intl";
 
 // A modal (DESIGN.md): a bottom sheet on phones, a box near the top of the screen from sm up. The native modal
 // dialog traps focus, closes on Escape and hands focus back. A click that starts and ends on the backdrop closes it.
@@ -73,10 +74,11 @@ export function CloseIcon() {
 
 // Title and a close button, ruled off from the content
 export function ModalHeader({ title, onClose }: { title: string; onClose: () => void }) {
+  const t = useTranslations("common");
   return (
     <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6 sm:py-4">
       <h2 className="text-base font-semibold sm:text-xl">{title}</h2>
-      <IconButton label="Close" onClick={onClose}><CloseIcon /></IconButton>
+      <IconButton label={t("close")} onClick={onClose}><CloseIcon /></IconButton>
     </div>
   );
 }

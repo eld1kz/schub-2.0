@@ -1,10 +1,7 @@
 import { encode } from "uqr";
-import { SOON_DAYS, daysUntil, nextDate } from "./opportunities";
 
 // What the shareable team images (story and link preview) say, worked out from public team data only:
 // title, roles, the event and its dates, and members' first names, initials and, where allowed, photos.
-
-type Dates = { deadline: string | null; starts_at: string | null; ends_at: string | null };
 
 // "an iOS developer", "a Designer", "a UX designer", "an ML engineer"; roles in other scripts go without one
 export function withArticle(role: string) {
@@ -14,70 +11,18 @@ export function withArticle(role: string) {
   return `${an ? "an" : "a"} ${role}`;
 }
 
-export type Lang = "en" | "ko";
+export type Lang = "en" | "ru" | "ko";
 
 const HANGUL = /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/g;
+const CYRILLIC = /[\u0400-\u04ff]/g;
 
-// Korean when most of the letters in the team's title and roles are Hangul; English otherwise
+// The images are the same whoever asks, so their language comes from the team: Korean or Russian when most of the
+// letters in its title and roles are Hangul or Cyrillic; English otherwise. The words are in story-text.ts.
 export function storyLang(texts: string[]): Lang {
   const text = texts.join(" ");
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
-  const hangul = text.match(HANGUL)?.length ?? 0;
-  return letters > 0 && hangul > letters / 2 ? "ko" : "en";
-}
-
-// Korean particles depend on whether the word before ends in a consonant (받침). Known for Hangul and digits;
-// for anything else (a Latin word) the particle is left out, which reads naturally in casual Korean.
-function hasBatchim(word: string): boolean | null {
-  const last = [...word.trim()].pop() ?? "";
-  const code = last.charCodeAt(0);
-  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 !== 0;
-  if (/\d/.test(last)) return "013678".includes(last); // 영 일 삼 육 칠 팔 end in a consonant
-  return null;
-}
-const particle = (word: string, withBatchim: string, without: string) => {
-  const b = hasBatchim(word);
-  return b === null ? "" : b ? withBatchim : without;
-};
-
-// Words on the images that aren't the team's own
-export const storyText = {
-  en: { lead: "Lead", ownProject: "OWN PROJECT", ideaOpen: "idea open, let's decide together", scan: "Scan to join on Schub", moreRoles: (n: number) => `+ ${n} more`, morePeople: () => "more", andMore: (names: string, n: number) => `${names} + ${n}` },
-  ko: { lead: "팀장", ownProject: "자체 프로젝트", ideaOpen: "아이디어는 함께 정해요", scan: "스캔해서 Schub에서 지원하기", moreRoles: (n: number) => `+ ${n}개 더`, morePeople: (n: number) => `외 ${n}명`, andMore: (names: string, n: number) => `${names} 외 ${n}명` },
-};
-
-// The big line, and the roles listed under it when there are too many to say. `ideaOpen`: the team hasn't picked its
-// idea yet, which the line ends by saying.
-export function headline(open: string[], event: string | null, lang: Lang = "en", ideaOpen = false): { line: string; list: string[] } {
-  const said = roleLine(open, event, lang);
-  return ideaOpen ? { ...said, line: `${said.line} · ${storyText[lang].ideaOpen}` } : said;
-}
-
-function roleLine(open: string[], event: string | null, lang: Lang): { line: string; list: string[] } {
-  if (lang === "ko") {
-    if (open.length === 0) return { line: event ? `${event} 팀 구성 완료` : "팀 구성 완료", list: [] };
-    if (open.length === 1) return { line: `${open[0]}${particle(open[0], "을", "를")} 찾고 있어요`, list: [] };
-    if (open.length === 2) {
-      const and = particle(open[0], "과", "와");
-      return { line: `${open[0]}${and || ","} ${open[1]}${particle(open[1], "을", "를")} 찾고 있어요`, list: [] };
-    }
-    return { line: `팀원 ${open.length}명을 더 찾고 있어요`, list: open };
-  }
-  if (open.length === 0) return { line: event ? `Team set for ${event}` : "Team set", list: [] };
-  if (open.length === 1) return { line: `We need ${withArticle(open[0])}`, list: [] };
-  if (open.length === 2) return { line: `We need ${withArticle(open[0])} and ${withArticle(open[1])}`, list: [] };
-  return { line: `We need ${open.length} more people`, list: open };
-}
-
-// "IMAGINE CUP · 12 DAYS LEFT" ("12일 남음"), "OWN PROJECT", or just the name once the event is over.
-// `soon`: the time left is within a week, so it shows in the accent.
-export function eventLine(opportunity: ({ title: string } & Dates) | null, day: string, lang: Lang = "en") {
-  if (!opportunity) return { name: storyText[lang].ownProject, left: null, soon: false };
-  const next = nextDate(opportunity, day).date;
-  const n = next === null ? null : daysUntil(next, day);
-  const left =
-    n === null ? null : lang === "ko" ? (n === 0 ? "오늘까지" : `${n}일 남음`) : n === 0 ? "TODAY" : n === 1 ? "1 DAY LEFT" : `${n} DAYS LEFT`;
-  return { name: opportunity.title.toLocaleUpperCase("en-US"), left, soon: n !== null && n <= SOON_DAYS };
+  const mostly = (script: RegExp) => letters > 0 && (text.match(script)?.length ?? 0) > letters / 2;
+  return mostly(HANGUL) ? "ko" : mostly(CYRILLIC) ? "ru" : "en";
 }
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || "Member";
@@ -165,7 +110,7 @@ export function storyVersion(team: {
   ].sort();
   const accepted = team.team_applications.filter((a) => a.status === "accepted").map((a) => `${a.user_id}:${a.role}`).sort();
   // The first value is the drawing's own version, for when the layout changes
-  const key = JSON.stringify([3, team.title, team.roles, team.owner_id, team.opportunity?.id ?? null, accepted, photos, ...(team.idea_status === "open" ? ["open"] : [])]);
+  const key = JSON.stringify([4, team.title, team.roles, team.owner_id, team.opportunity?.id ?? null, accepted, photos, ...(team.idea_status === "open" ? ["open"] : [])]);
   let hash = 5381;
   for (let i = 0; i < key.length; i++) hash = (hash * 33) ^ key.charCodeAt(i);
   return (hash >>> 0).toString(36);

@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
-import { daysLabel, daysUntil, nextDate, today } from "@/lib/opportunities";
+import { daysLabel, daysUntil, nextDate, nextLabel, today } from "@/lib/opportunities";
+import type { T } from "@/i18n/t";
 import { recruitingRoles, teamSummaries, teamSummaryColumns } from "@/lib/teams";
 import { awardedIds } from "@/lib/awards";
 import { OpportunityHeader, OpportunityRow, type OpportunityRowData } from "./(app)/opportunities/opportunity-row";
@@ -12,23 +13,23 @@ import { EventActions } from "./(app)/opportunities/event-actions";
 import { LandingBuild, LandingFind, LandingFounder, LandingPrinciples, LandingProve, LandingYourTurn } from "./landing-story";
 import { LandingHero } from "./landing-hero";
 import { PublicHeader } from "./public-header";
+import { LanguageSwitch } from "./language-switch";
 import { SignInOptions } from "./sign-in-options";
 import { EmptyState, buttonClass } from "@/components/ui";
+import { getLocale, getTranslations } from "next-intl/server";
+import { useLocale, useTranslations } from "next-intl";
 
 // Signed-out visitors get the landing page; members go straight to opportunities
 export const instant = false;
 
 // Short answers that hold for everyone: contact details follow contact_for (team-contact.sql), awards follow awards.sql
-const faq = [
-  ["Is it free?", "Yes. Browsing, posting teams and asking to join them are all free."],
-  ["Who can join?", "Students building for hackathons, competitions and their own projects. Anyone can browse without an account; to post or join a team, sign in and add your university and skills."],
-  ["Who sees my contact info?", "Your connections and your teammates."],
-  ["How do awards get confirmed?", "Add the award to your profile and tag your teammates. It's marked confirmed once one of them says yes, and goes back to them if you change it later."],
-];
+const faq = ["Free", "Who", "Contact", "Awards"] as const;
 
 const signInTo = (path: string) => `/login?next=${encodeURIComponent(path)}`;
 
 export default async function Home(props: PageProps<"/">) {
+  const t = await getTranslations();
+  const locale = await getLocale();
   const [{ supabase, userId, isGuest }, params] = await Promise.all([requireUser(), props.searchParams]);
   if (!isGuest) redirect("/opportunities");
   const day = today();
@@ -58,7 +59,7 @@ export default async function Home(props: PageProps<"/">) {
   const universities = byPopularity((profiles.data ?? []).map((p) => p.university as string));
 
   const opportunityBlock = soonest.length > 0 && (
-    <Block title={soonest.some((o) => o.featured) ? "Featured and soonest opportunities" : "Soonest opportunities"} href="/opportunities" more="All opportunities">
+    <Block title={soonest.some((o) => o.featured) ? t("landing.featuredSoonest") : t("landing.soonest")} href="/opportunities" more={t("landing.allOpportunities")}>
       <OpportunityHeader />
       {soonest.map((o) => (
         <OpportunityRow
@@ -74,7 +75,7 @@ export default async function Home(props: PageProps<"/">) {
     </Block>
   );
   const teamBlock = open.length > 0 && (
-    <Block title="Teams with open roles" href="/teams" more="All teams">
+    <Block title={t("landing.openTeams")} href="/teams" more={t("landing.allTeams")}>
       <TeamList teams={open} userId={userId} awarded={awarded} empty="" />
     </Block>
   );
@@ -83,11 +84,11 @@ export default async function Home(props: PageProps<"/">) {
   return (
     <>
       <PublicHeader>
-        <Link href="/login" className="text-sm font-semibold hover:text-accent">Sign in</Link>
+        <Link href="/login" className="text-sm font-semibold hover:text-accent">{t("common.signIn")}</Link>
       </PublicHeader>
       {/* After deleting an account (deleteAccount in actions.ts) */}
       {params.deleted !== undefined && (
-        <p role="status" className="border-b border-border bg-chip px-4 py-3 text-center text-base font-medium">Your account was deleted.</p>
+        <p role="status" className="border-b border-border bg-chip px-4 py-3 text-center text-base font-medium">{t("landing.deleted")}</p>
       )}
       <main>
         <LandingHero signIn={<SignInOptions row />} />
@@ -104,7 +105,7 @@ export default async function Home(props: PageProps<"/">) {
         <div className="px-4 sm:px-6">
           <div className="mx-auto max-w-page">
             {(soonest.length > 0 || open.length > 0) && (
-              <Part title={<><LiveDot />Live from Schub</>} label="Live from Schub">
+              <Part title={<><LiveDot />{t("landing.live")}</>} label={t("landing.live")}>
                 <div className="flex flex-col gap-12">
                   {teamsFirst ? <>{teamBlock}{opportunityBlock}</> : <>{opportunityBlock}{askBlock}{teamBlock}</>}
                 </div>
@@ -112,17 +113,17 @@ export default async function Home(props: PageProps<"/">) {
             )}
 
             {universities.length >= 2 && (
-              <Part title="Built for students">
-                <p className="max-w-statement text-lg leading-snug text-pretty sm:text-xl">Students from {namesLine(universities)} have profiles on Schub.</p>
+              <Part title={t("landing.students")}>
+                <p className="max-w-statement text-lg leading-snug text-pretty sm:text-xl">{t("landing.universities", { names: namesLine(universities, t, locale) })}</p>
               </Part>
             )}
 
-            <Part title="Questions">
+            <Part title={t("landing.questions")}>
               <dl className="grid gap-x-16 md:grid-cols-2">
-                {faq.map(([q, a]) => (
-                  <div key={q} className="border-t border-border py-4">
-                    <dt className="text-base font-semibold">{q}</dt>
-                    <dd className="mt-1 text-base leading-normal text-ink2">{a}</dd>
+                {faq.map((key) => (
+                  <div key={key} className="border-t border-border py-4">
+                    <dt className="text-base font-semibold">{t(`landing.faq${key}Q`)}</dt>
+                    <dd className="mt-1 text-base leading-normal text-ink2">{t(`landing.faq${key}A`)}</dd>
                   </div>
                 ))}
               </dl>
@@ -131,11 +132,14 @@ export default async function Home(props: PageProps<"/">) {
         </div>
       </main>
       <footer className="border-t border-border px-4 sm:px-6">
-        <nav aria-label="Browse" className="mx-auto flex max-w-page gap-6 py-6 text-sm text-ink2">
-          <Link href="/opportunities" className="hover:text-foreground">Opportunities</Link>
-          <Link href="/teams" className="hover:text-foreground">Teams</Link>
-          <Link href="/people" className="hover:text-foreground">People</Link>
+        <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-4 py-6">
+        <nav aria-label={t("nav.browse")} className="flex gap-6 text-sm text-ink2">
+          <Link href="/opportunities" className="hover:text-foreground">{t("nav.Opportunities")}</Link>
+          <Link href="/teams" className="hover:text-foreground">{t("nav.Teams")}</Link>
+          <Link href="/people" className="hover:text-foreground">{t("nav.People")}</Link>
         </nav>
+          <LanguageSwitch />
+        </div>
       </footer>
     </>
   );
@@ -155,10 +159,11 @@ function byPopularity(names: string[]) {
 }
 
 // "A, B and C", or the first five "and 3 more"
-function namesLine(names: string[]) {
+function namesLine(names: string[], t: T, locale: string) {
   const shown = names.slice(0, 5);
-  const parts = names.length > shown.length ? [...shown, `${names.length - shown.length} more`] : shown;
-  return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  const parts = names.length > shown.length ? [...shown, t("landing.more", { n: names.length - shown.length })] : shown;
+  // British English joins without the comma before "and", as this page always has
+  return new Intl.ListFormat(locale === "en" ? "en-GB" : locale).format(parts);
 }
 
 // A landing section: the title as on the profile, generous space around it, tight inside
@@ -183,11 +188,13 @@ function LiveDot() {
 
 // "Be the first to post a team for X": with few teams, the soonest opportunity asks for one
 function AskForTeam({ o, day, first }: { o: OpportunityRowData; day: string; first: boolean }) {
+  const t = useTranslations();
+  const locale = useLocale();
   const next = nextDate(o, day);
-  const when = next.date ? `${next.label} · ${daysLabel(daysUntil(next.date, day))}. ` : "";
+  const when = next.date ? `${nextLabel(next, t, locale)} · ${daysLabel(daysUntil(next.date, day), t)}. ` : "";
   return (
-    <EmptyState icon={Users} action={<Link href={signInTo(`/teams/new?opportunity=${o.id}`)} className={buttonClass()}>Post a team</Link>}>
-      {`${first ? "Be the first to post a team" : "Post a team"} for ${o.title}. ${when}List the roles you need, and people going can ask to join.`}
+    <EmptyState icon={Users} action={<Link href={signInTo(`/teams/new?opportunity=${o.id}`)} className={buttonClass()}>{t("nav.postTeam")}</Link>}>
+      {t(first ? "landing.beFirst" : "landing.postFor", { title: o.title, when })}
     </EmptyState>
   );
 }

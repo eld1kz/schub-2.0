@@ -2,16 +2,18 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { searchPeople, type PersonResult } from "@/app/actions";
-import { AWARD_DESCRIPTION_MAX, AWARD_TEAMMATES_MAX, PLACEMENTS, placementLabel, type Award } from "@/lib/awards";
+import { AWARD_DESCRIPTION_MAX, AWARD_TEAMMATES_MAX, PLACEMENTS, type Award } from "@/lib/awards";
+import { label } from "@/i18n/t";
 import { nextOnEnter } from "./experience-fields";
-import { monthOptions, yearOptions } from "./period-fields";
+import { monthChoices, yearOptions } from "./period-fields";
 import { Avatar, Combobox, Field, FieldLabel, Input, Textarea, type ComboboxHandle, FieldError } from "@/components/ui";
+import { useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
 
 export type AwardOptions = { opportunities: { id: string; title: string }[]; projects: { id: string; title: string }[] };
 
 type Teammate = { id: string; name: string; avatar_url: string; status?: "pending" | "confirmed" };
 
-const placementOptions = PLACEMENTS.map((p) => ({ value: p, label: placementLabel(p) }));
 const shownMatches = 6;
 const option = "block w-full truncate px-3 py-2 text-left text-base hover:bg-chip focus-visible:bg-chip focus-visible:outline-none";
 
@@ -24,7 +26,12 @@ function pickOnEnter(e: KeyboardEvent<HTMLInputElement>, pick: () => void) {
 
 // The add/edit award form: one column, like experience. No `award` starts empty.
 export function AwardFields({ award: a, opportunities, projects }: { award?: Award } & AwardOptions) {
-  const root = useRef<HTMLDivElement>(null);
+  const t = useTranslations("awards");
+  const root = useTranslations();
+  const locale = useLocale();
+  const box = useRef<HTMLDivElement>(null);
+  const monthOptions = monthChoices(locale);
+  const placementOptions = PLACEMENTS.map((p) => ({ value: p, label: label(root, "placements", p) }));
   const eventInput = useRef<HTMLInputElement>(null);
   const placementRef = useRef<ComboboxHandle>(null);
   const monthRef = useRef<ComboboxHandle>(null);
@@ -52,13 +59,13 @@ export function AwardFields({ award: a, opportunities, projects }: { award?: Awa
   // An award needs an event. Choosing one is a click on a list that then goes away, so an input event tells the
   // dialog to check again.
   useEffect(() => {
-    eventInput.current?.setCustomValidity(event ? "" : "Choose the event or type its name.");
-    root.current?.dispatchEvent(new Event("input", { bubbles: true }));
-  }, [event]);
+    eventInput.current?.setCustomValidity(event ? "" : t("chooseEvent"));
+    box.current?.dispatchEvent(new Event("input", { bubbles: true }));
+  }, [event, t]);
 
   useEffect(() => {
-    monthRef.current?.setCustomValidity(future ? "Pick a month that has already passed." : "");
-  }, [future]);
+    monthRef.current?.setCustomValidity(future ? t("pastMonth") : "");
+  }, [future, t]);
 
   // Waits 300ms after the last keystroke; answers to older queries are ignored
   useEffect(() => {
@@ -88,8 +95,8 @@ export function AwardFields({ award: a, opportunities, projects }: { award?: Awa
   }
 
   return (
-    <div ref={root} onKeyDown={nextOnEnter} className="space-y-4 py-6">
-      <Field id="award-event" label="Event" required>
+    <div ref={box} onKeyDown={nextOnEnter} className="space-y-4 py-6">
+      <Field id="award-event" label={t("event")} required>
         <div data-field="event">
         {event ? (
           <div className="flex h-11 items-center justify-between gap-3 rounded-md border border-line2 px-3 sm:h-10">
@@ -97,7 +104,7 @@ export function AwardFields({ award: a, opportunities, projects }: { award?: Awa
             <input type="hidden" name="event_name" value={event.title} />
             <span className="min-w-0 truncate text-base">{event.title}</span>
             <span className="flex shrink-0 items-center gap-3">
-              <span className="hidden text-meta text-muted sm:inline">{event.id ? "On Schub" : "Typed in"}</span>
+              <span className="hidden text-meta text-muted sm:inline">{event.id ? t("onSchub") : t("typedIn")}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -106,7 +113,7 @@ export function AwardFields({ award: a, opportunities, projects }: { award?: Awa
                 }}
                 className="text-sm font-semibold text-accent hover:underline"
               >
-                Change
+                {t("change")}
               </button>
             </span>
           </div>
@@ -118,7 +125,7 @@ export function AwardFields({ award: a, opportunities, projects }: { award?: Awa
               value={eventQuery}
               onChange={(e) => setEventQuery(e.target.value)}
               onKeyDown={(e) => pickOnEnter(e, () => chooseEvent(matches[0] ?? { id: "", title: q }))}
-              placeholder="Search opportunities on Schub"
+              placeholder={t("searchEvents")}
               autoComplete="off"
             />
             {q && (
@@ -128,7 +135,7 @@ export function AwardFields({ award: a, opportunities, projects }: { award?: Awa
                 ))}
                 <li>
                   <button type="button" onClick={() => chooseEvent({ id: "", title: q })} className={`${option} font-medium text-accent`}>
-                    Use &ldquo;{q}&rdquo; as event name
+                    {t("useName", { name: q })}
                   </button>
                 </li>
               </ul>
@@ -139,50 +146,50 @@ export function AwardFields({ award: a, opportunities, projects }: { award?: Awa
         <FieldError field="event" />
       </Field>
 
-      <Field id="award-placement" label="Placement" required>
-        <div data-missing="Choose a placement.">
-        <Combobox id="award-placement" label="Placement" labelled name="placement" placeholder="Choose a placement" value={placement} onChange={setPlacement} options={placementOptions} ref={placementRef} />
+      <Field id="award-placement" label={t("placement")} required>
+        <div data-missing={t("placementMissing")}>
+        <Combobox id="award-placement" label={t("placement")} labelled name="placement" placeholder={t("choosePlacement")} value={placement} onChange={setPlacement} options={placementOptions} ref={placementRef} />
         </div>
         <FieldError field="placement" />
       </Field>
 
-      <Field id="award-prize" label="Prize name">
-        <Input id="award-prize" name="prize_name" defaultValue={a?.prize_name} maxLength={100} placeholder="Best use of AI track" />
+      <Field id="award-prize" label={t("prize")}>
+        <Input id="award-prize" name="prize_name" defaultValue={a?.prize_name} maxLength={100} placeholder={t("prizePlaceholder")} />
       </Field>
 
-      <fieldset data-field="awarded_on" data-missing="Pick the month and year.">
-        <FieldLabel as="legend" required>Date</FieldLabel>
+      <fieldset data-field="awarded_on" data-missing={t("dateMissing")}>
+        <FieldLabel as="legend" required>{t("date")}</FieldLabel>
         <input type="hidden" name="awarded_on" value={month && year ? `${year}-${month}` : ""} />
         <div className="grid grid-cols-2 gap-3">
-          <Combobox label="Month" placeholder="Month" value={month} onChange={setMonth} options={monthOptions} ref={monthRef} />
-          <Combobox label="Year" placeholder="Year" value={year} onChange={setYear} options={yearOptions(new Date().getFullYear())} />
+          <Combobox label={root("edit.month")} placeholder={root("edit.month")} value={month} onChange={setMonth} options={monthOptions} ref={monthRef} />
+          <Combobox label={root("edit.yearField")} placeholder={root("edit.yearField")} value={year} onChange={setYear} options={yearOptions(new Date().getFullYear())} />
         </div>
-        <FieldError field="awarded_on" message={future ? "Pick a month that has already passed." : ""} />
+        <FieldError field="awarded_on" message={future ? t("pastMonth") : ""} />
       </fieldset>
 
-      <Field id="award-project" label="Project">
+      <Field id="award-project" label={t("project")}>
         {projects.length > 0 ? (
-          <Combobox id="award-project" label="Project" labelled name="project_id" placeholder="No project" value={project} onChange={setProject} options={projects.map((p) => ({ value: p.id, label: p.title }))} required={false} />
+          <Combobox id="award-project" label={t("project")} labelled name="project_id" placeholder={t("noProject")} value={project} onChange={setProject} options={projects.map((p) => ({ value: p.id, label: p.title }))} required={false} />
         ) : (
-          <p className="text-sm text-ink2">Add the project to your profile first, then link it here.</p>
+          <p className="text-sm text-ink2">{t("addProjectFirst")}</p>
         )}
       </Field>
 
       <div>
-        <FieldLabel htmlFor="award-teammates">Teammates</FieldLabel>
+        <FieldLabel htmlFor="award-teammates">{t("teammates")}</FieldLabel>
         {teammates.length > 0 && (
           <ul className="mb-3 flex flex-col">
-            {teammates.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-3 border-b border-border py-2">
-                <input type="hidden" name="teammates" value={t.id} />
+            {teammates.map((mate) => (
+              <li key={mate.id} className="flex items-center justify-between gap-3 border-b border-border py-2">
+                <input type="hidden" name="teammates" value={mate.id} />
                 <span className="flex min-w-0 items-center gap-2">
-                  <Avatar url={t.avatar_url} name={t.name} size="sm" />
-                  <span className="truncate text-base">{t.name || "Unnamed"}</span>
+                  <Avatar url={mate.avatar_url} name={mate.name} size="sm" />
+                  <span className="truncate text-base">{mate.name || root("common.unnamed")}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-4">
-                  {t.status && <span className="text-meta text-muted">{t.status === "confirmed" ? "Confirmed" : "Not confirmed yet"}</span>}
-                  <button type="button" onClick={() => setTeammates(teammates.filter((x) => x.id !== t.id))} aria-label={`Remove ${t.name || "teammate"}`} className="text-sm text-ink2 hover:text-foreground">
-                    Remove
+                  {mate.status && <span className="text-meta text-muted">{mate.status === "confirmed" ? t("isConfirmed") : t("notYet")}</span>}
+                  <button type="button" onClick={() => setTeammates(teammates.filter((x) => x.id !== mate.id))} aria-label={t("removeNamed", { name: mate.name || t("teammate") })} className="text-sm text-ink2 hover:text-foreground">
+                    {t("remove")}
                   </button>
                 </span>
               </li>
@@ -199,12 +206,12 @@ export function AwardFields({ award: a, opportunities, projects }: { award?: Awa
                 if (e.target.value.trim().length < 2) setPeople(null);
               }}
               onKeyDown={(e) => pickOnEnter(e, () => found[0] && addTeammate(found[0]))}
-              placeholder="Search your connections and teammates"
+              placeholder={t("searchTeammates")}
               autoComplete="off"
             />
             {people && (
               <ul className="mt-1.5 divide-y divide-border overflow-hidden rounded-md border border-line2">
-                {found.length === 0 && <li className="px-3 py-2 text-sm text-muted">None of your connections or teammates has that name.</li>}
+                {found.length === 0 && <li className="px-3 py-2 text-sm text-muted">{t("noneNamed")}</li>}
                 {found.map((p) => (
                   <li key={p.id}>
                     <button type="button" onClick={() => addTeammate(p)} className={`${option} flex items-center gap-2`}>
@@ -220,15 +227,15 @@ export function AwardFields({ award: a, opportunities, projects }: { award?: Awa
             )}
           </>
         )}
-        <p className="mt-1.5 text-meta text-muted">They get a notification, and the award shows on their profile once they confirm.</p>
+        <p className="mt-1.5 text-meta text-muted">{t("notifyNote")}</p>
         <FieldError field="teammates" />
       </div>
 
-      <Field id="award-proof" label="Proof link">
-        <Input id="award-proof" name="proof_url" defaultValue={a?.proof_url} placeholder="Announcement or certificate, https://" />
+      <Field id="award-proof" label={t("proofLink")}>
+        <Input id="award-proof" name="proof_url" defaultValue={a?.proof_url} placeholder={t("proofPlaceholder")} />
       </Field>
 
-      <Field id="award-description" label="Description">
+      <Field id="award-description" label={t("description")}>
         <Textarea
           id="award-description"
           name="description"
@@ -236,7 +243,7 @@ export function AwardFields({ award: a, opportunities, projects }: { award?: Awa
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           maxLength={AWARD_DESCRIPTION_MAX}
-          placeholder="What you built and what the judges liked."
+          placeholder={t("descriptionPlaceholder")}
         />
         <div className="mt-1 flex justify-between gap-4">
           <FieldError field="description" />

@@ -5,18 +5,19 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { searchGlobal, type SearchResults } from "@/app/actions";
 import { CommandPalette, Icon, Kbd, type ComboboxOption } from "@/components/ui";
+import { useTranslations } from "next-intl";
 
 const pages = [
-  { value: "/opportunities", label: "Opportunities" },
-  { value: "/teams", label: "Teams" },
-  { value: "/teams/mine", label: "Your teams" },
-  { value: "/people", label: "People" },
-  { value: "/people/requests", label: "Connection requests" },
-  { value: "/people/connections", label: "Connections" },
-  { value: "/profile", label: "Your profile" },
-  { value: "/teams/new", label: "Post a team" },
-  { value: "/settings", label: "Settings" },
-];
+  ["/opportunities", "Opportunities"],
+  ["/teams", "Teams"],
+  ["/teams/mine", "yourTeams"],
+  ["/people", "People"],
+  ["/people/requests", "requests"],
+  ["/people/connections", "connections"],
+  ["/profile", "yourProfile"],
+  ["/teams/new", "postTeam"],
+  ["/settings", "settings"],
+] as const;
 
 // The server doesn't know the keyboard, so it says Ctrl until the browser says otherwise
 const never = () => () => {};
@@ -24,6 +25,7 @@ const useMac = () => useSyncExternalStore(never, () => /Mac|iPhone|iPad/.test(na
 
 // The nav's search and ⌘K (Ctrl K): jump to a page, or find people, teams and events by name
 export function GlobalSearch() {
+  const t = useTranslations();
   const router = useRouter();
   const mac = useMac();
   const [open, setOpen] = useState(false);
@@ -57,10 +59,10 @@ export function GlobalSearch() {
   const q = query.trim().toLowerCase();
   const found = q.length >= 2 ? results : null;
   const options: ComboboxOption[] = [
-    ...(found?.people.map((p) => ({ value: `/u/${p.id}`, label: p.name, group: "People" })) ?? []),
-    ...(found?.teams.map((t) => ({ value: `/teams/${t.id}`, label: t.title, group: "Teams" })) ?? []),
-    ...(found?.events.map((e) => ({ value: `/opportunities/${e.id}`, label: e.title, group: "Events" })) ?? []),
-    ...pages.filter((p) => p.label.toLowerCase().includes(q)).map((p) => ({ ...p, group: "Go to" })),
+    ...(found?.people.map((p) => ({ value: `/u/${p.id}`, label: p.name, group: t("nav.People") })) ?? []),
+    ...(found?.teams.map((team) => ({ value: `/teams/${team.id}`, label: team.title, group: t("nav.Teams") })) ?? []),
+    ...(found?.events.map((e) => ({ value: `/opportunities/${e.id}`, label: e.title, group: t("search.events") })) ?? []),
+    ...pages.map(([value, key]) => ({ value, label: t(`nav.${key}`), group: t("search.goTo") })).filter((p) => p.label.toLowerCase().includes(q)),
   ];
 
   const close = () => {
@@ -73,19 +75,19 @@ export function GlobalSearch() {
     <>
       <button
         type="button"
-        aria-label="Search or jump to"
+        aria-label={t("search.jump")}
         aria-keyshortcuts="Meta+K Control+K"
         onClick={() => setOpen(true)}
         className="pressable flex items-center gap-2 text-muted hover:text-foreground sm:h-9 sm:w-75 sm:rounded-md sm:border sm:border-line2 sm:bg-surface sm:px-3 sm:text-sm sm:hover:border-foreground"
       >
         <Icon icon={Search} />
-        <span className="hidden flex-1 text-left sm:inline">Search or jump to</span>
+        <span className="hidden flex-1 text-left sm:inline">{t("search.jump")}</span>
         <Kbd>{mac ? "⌘K" : "Ctrl K"}</Kbd>
       </button>
       <CommandPalette
         open={open}
         onClose={close}
-        label="people, teams and events"
+        label={t("search.what")}
         query={query}
         onQuery={setQuery}
         options={options}

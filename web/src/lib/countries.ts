@@ -11,15 +11,21 @@ const CODES = (
   "SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW"
 ).split(" ");
 
-const names = new Intl.DisplayNames(["en"], { type: "region" });
+const byLocale = new Map<string, Intl.DisplayNames>();
+function names(locale: string) {
+  const made = byLocale.get(locale) ?? new Intl.DisplayNames([locale], { type: "region" });
+  byLocale.set(locale, made);
+  return made;
+}
 
 export const isCountryCode = (code: unknown): code is string => typeof code === "string" && CODES.includes(code);
 
-// "South Korea"; "" for no country
-export const countryName = (code: string | null) => (code && isCountryCode(code) ? (names.of(code) ?? code) : "");
+// "South Korea" ("Южная Корея"); "" for no country
+export const countryName = (code: string | null, locale = "en") => (code && isCountryCode(code) ? (names(locale).of(code) ?? code) : "");
 
 // Every country by name, for a picker
-export const COUNTRY_OPTIONS = CODES.map((code) => ({ value: code, label: countryName(code) })).sort((a, b) => a.label.localeCompare(b.label));
+export const countryChoices = (locale = "en") =>
+  CODES.map((code) => ({ value: code, label: countryName(code, locale) })).sort((a, b) => a.label.localeCompare(b.label, locale));
 
 // Other ways people write a country, and cities students are likely to name. Lowercase.
 const ALIASES: Record<string, string> = {

@@ -4,6 +4,7 @@ import { sendSignInLink, signIn } from "./actions";
 import { LAST_METHOD_COOKIE, enabledMethods, lastUsedFirst, type OAuthProvider } from "@/lib/auth-providers";
 import { EmailSignIn } from "./email-sign-in";
 import { ErrorText, SubmitButton } from "@/components/ui";
+import { getTranslations } from "next-intl/server";
 
 const icon = "h-4.5 w-4.5 shrink-0";
 
@@ -42,6 +43,7 @@ const providers: Record<OAuthProvider, { name: string; icon: ReactNode }> = {
 // The method this browser signed in with last (a cookie set by /auth/callback) goes first, marked "Last used".
 // `row`: the provider buttons side by side from sm up (the landing hero).
 export async function SignInOptions({ next = "/", error = false, row = false }: { next?: string; error?: boolean; row?: boolean }) {
+  const t = await getTranslations("auth");
   const { lastUsed, ordered } = lastUsedFirst(enabledMethods(), (await cookies()).get(LAST_METHOD_COOKIE)?.value);
   const oauth = ordered.filter((m) => m !== "email");
   const email = ordered.includes("email");
@@ -52,9 +54,9 @@ export async function SignInOptions({ next = "/", error = false, row = false }: 
       <SubmitButton variant="secondary" size="lg" className="w-full">
         <span className="flex flex-1 items-center justify-center gap-2">
           {providers[p].icon}
-          Continue with {providers[p].name}
+          {t("continueWith", { provider: providers[p].name })}
         </span>
-        {lastUsed === p && <span className="font-mono text-xs font-normal text-muted">Last used</span>}
+        {lastUsed === p && <span className="font-mono text-xs font-normal text-muted">{t("lastUsed")}</span>}
       </SubmitButton>
     </form>
   ));
@@ -62,7 +64,7 @@ export async function SignInOptions({ next = "/", error = false, row = false }: 
   const divider = oauth.length > 0 && email && (
     <div className="flex items-center gap-3 text-meta text-muted">
       <span aria-hidden className="h-px flex-1 bg-border" />
-      or
+      {t("or")}
       <span aria-hidden className="h-px flex-1 bg-border" />
     </div>
   );
@@ -71,7 +73,7 @@ export async function SignInOptions({ next = "/", error = false, row = false }: 
   return (
     <div className={`flex w-full flex-col gap-3 ${row ? "max-w-form" : "max-w-narrow"}`}>
       {error && (
-        <ErrorText size="sm">Sign-in didn&apos;t work. Try again or use another option.</ErrorText>
+        <ErrorText size="sm">{t("failed")}</ErrorText>
       )}
       {lastUsed === "email" ? <>{form}{divider}{buttons}</> : <>{buttons}{divider}{form}</>}
     </div>

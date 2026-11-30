@@ -1,3 +1,4 @@
+import { tEn } from "@/i18n/testing";
 import { describe, expect, it } from "vitest";
 import { matchReason, matchScore, NO_SHARED_LANGUAGE_PENALTY, parseList, SHARED_LANGUAGE_BONUS } from "./match";
 
@@ -61,18 +62,18 @@ describe("matchScore and languages", () => {
 
 describe("matchReason", () => {
   it("says nothing until you have skills", () => {
-    expect(matchReason(person(["Go"]), person([]))).toBe("");
+    expect(matchReason(person(["Go"]), person([]), tEn)).toBe("");
   });
 
   it("says when you have no language in common, ahead of anything else", () => {
-    expect(matchReason({ ...person(["Go"]), languages: ["Russian"] }, { ...person(["React"]), languages: ["Korean"] })).toBe("No language in common");
-    expect(matchReason({ ...person(["Go"]), languages: ["Russian"] }, { ...person(["React"]), languages: [] })).toBe("Has Go — you don't");
+    expect(matchReason({ ...person(["Go"]), languages: ["Russian"] }, { ...person(["React"]), languages: ["Korean"] }, tEn)).toBe("No language in common");
+    expect(matchReason({ ...person(["Go"]), languages: ["Russian"] }, { ...person(["React"]), languages: [] }, tEn)).toBe("Has Go — you don't");
   });
 
   it("prefers skills you lack, then shared interests, then shared skills", () => {
-    expect(matchReason(person(["Go", "Rust", "SQL"]), person(["React"]))).toBe("Has Go, Rust — you don't");
-    expect(matchReason(person(["React"], ["ai", "games", "x"]), person(["React"], ["games", "ai"]))).toBe("Also into ai, games");
-    expect(matchReason(person(["React"]), person(["React"]))).toBe("Also works with React");
+    expect(matchReason(person(["Go", "Rust", "SQL"]), person(["React"]), tEn)).toBe("Has Go, Rust — you don't");
+    expect(matchReason(person(["React"], ["ai", "games", "x"]), person(["React"], ["games", "ai"]), tEn)).toBe("Also into ai, games");
+    expect(matchReason(person(["React"]), person(["React"]), tEn)).toBe("Also works with React");
   });
 });
 

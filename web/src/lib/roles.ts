@@ -1,3 +1,4 @@
+import { label, type T } from "@/i18n/t";
 import { withArticle } from "./story";
 
 // The fixed list of team roles: what people say they're open to (profiles.wanted_roles) and what new teams
@@ -7,10 +8,11 @@ export const ROLES = ["Frontend", "Backend", "Full-stack", "iOS", "Android", "ML
 const DEVELOPERS = new Set(["Frontend", "Backend", "Full-stack", "iOS", "Android"]);
 
 // An open slot's tooltip: "Open spot: looking for a Backend developer". Roles that aren't a kind of developer aren't
-// called one.
-export function openSpotTitle(role: string) {
+// called one. `role` is the stored English value; it's shown in the reader's language.
+export function openSpotTitle(role: string, t: T, locale = "en") {
+  if (locale !== "en") return t("teams.openSpot", { role: label(t, "roles", role) });
   const person = DEVELOPERS.has(role) ? `${role} developer` : /(developer|engineer|designer)$/i.test(role) ? role : null;
-  return `Open spot: looking for ${person ? withArticle(person) : `someone for ${role}`}`;
+  return t("teams.openSpot", { role: person ? withArticle(person) : `someone for ${role}` });
 }
 
 // The longest note a team can add to one of its roles

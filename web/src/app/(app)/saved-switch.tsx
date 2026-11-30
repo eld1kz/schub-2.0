@@ -2,14 +2,16 @@
 
 import { useState, useTransition } from "react";
 import { ErrorText, Switch } from "@/components/ui";
+import { useTranslations } from "next-intl";
 
 // A switch saved as soon as it's flipped; if that fails, it flips back and says so
 export function SavedSwitch({ name, label, on, save }: { name: string; label: string; on: boolean; save: (on: boolean) => Promise<{ error?: string }> }) {
+  const t = useTranslations("report");
   const [failed, setFailed] = useState({ count: 0, message: "" });
   const [saving, start] = useTransition();
   const change = (next: boolean) =>
     start(async () => {
-      const message = (await save(next).catch(() => ({ error: "Couldn't save it. Try again." }))).error ?? "";
+      const message = (await save(next).catch(() => ({ error: t("saveFailed") }))).error ?? "";
       setFailed((f) => ({ count: f.count + (message ? 1 : 0), message }));
     });
   return (

@@ -1,3 +1,5 @@
+import { label, type T } from "@/i18n/t";
+
 // Languages people work in, how much time they have and how they like to work. Fixed lists: the database only
 // accepts these values (supabase/languages.sql), on profiles and, for languages and work mode, on teams.
 export const LANGUAGES = ["Korean", "English", "Russian", "Kazakh", "Uzbek", "Chinese", "Japanese", "Vietnamese", "Mongolian", "French", "Spanish", "German"];
@@ -21,9 +23,10 @@ export function suitedModes(mode: string) {
 }
 
 // How a work mode reads on its own: "Either" means nothing out of context
-export const workModeLabel = (mode: string) => (mode === "Either" ? "In person or remote" : mode);
+export const workModeLabel = (mode: string, t: T) => (mode === "Either" ? t("lists.inPersonOrRemote") : label(t, "workModes", mode));
 
 // "Korean, English · 10-20 h/week · Remote · Seoul": whatever is set, in one short line
-export function workStyleLine(p: { languages: string[]; hours_per_week: string; work_mode: string; city: string }) {
-  return [p.languages.join(", "), p.hours_per_week && `${p.hours_per_week} h/week`, workModeLabel(p.work_mode), p.city.trim()].filter(Boolean).join(" · ");
+export function workStyleLine(p: { languages: string[]; hours_per_week: string; work_mode: string; city: string }, t: T) {
+  const hours = p.hours_per_week && t("lists.hoursWeek", { hours: label(t, "hours", p.hours_per_week) });
+  return [p.languages.map((l) => label(t, "languages", l)).join(", "), hours, p.work_mode && workModeLabel(p.work_mode, t), p.city.trim()].filter(Boolean).join(" · ");
 }

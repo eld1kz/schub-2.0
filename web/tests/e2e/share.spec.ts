@@ -41,11 +41,11 @@ test("Korean and Russian titles render", async ({ page, request }) => {
       }
       expect(await png(await request.get(`/teams/${r.id}/og.png`))).toMatchObject({ width: 1200, height: 630 });
     }
-    // A mostly Hangul team gets its link preview in Korean; the Russian one stays English
+    // A mostly Hangul team gets its link preview in Korean, a mostly Cyrillic one in Russian
     await page.goto(`/teams/${rows[0].id}`);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", "모집 중: iOS 개발자, 디자이너 · 자체 프로젝트");
     await page.goto(`/teams/${rows[1].id}`);
-    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /^Needs: /);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /^Ищем: /);
   } finally {
     await db.from("teams").delete().in("id", rows.map((r) => r.id));
   }

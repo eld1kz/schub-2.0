@@ -1,6 +1,9 @@
 import { requireAdmin } from "@/lib/admin";
 import { SectionTitle } from "@/components/ui";
 import { AdminShell } from "./admin-shell";
+import { getTranslations } from "next-intl/server";
+import { useLocale, useTranslations } from "next-intl";
+import { intlLocale } from "@/i18n/locale";
 
 export const instant = false;
 
@@ -17,31 +20,32 @@ type Overview = {
   suspended: number;
 };
 
-const shortDay = (day: string) => new Date(day).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const shortDay = (day: string, locale: string) => new Date(day).toLocaleDateString(intlLocale(locale), { month: "short", day: "numeric", timeZone: "UTC" });
 
 // Counts only, nothing about any one person (admin_overview() in supabase/admin.sql)
 export default async function AdminOverviewPage() {
+  const t = await getTranslations("admin");
   const { supabase } = await requireAdmin("/admin");
   const { data } = await supabase.rpc("admin_overview");
   const o = data as Overview;
   const signups = o.signups.reduce((sum, d) => sum + d.count, 0);
   const stats: [string, number, string?][] = [
-    ["Members", o.members],
-    ["Profiles completed", o.profiles_completed, "university and at least one skill"],
-    ["Teams", o.teams],
-    ["Teams formed", o.teams_formed, "at least one member accepted"],
-    ["Applications accepted", o.applications_accepted],
-    ["Invites accepted", o.invites_accepted],
-    ["Visits from story images", o.visits.story, "last 30 days"],
-    ["Visits from shared links", o.visits.link, "last 30 days"],
-    ["Open reports", o.open_reports],
-    ["Suspended", o.suspended],
+    [t("members"), o.members],
+    [t("completed"), o.profiles_completed, t("completedNote")],
+    [t("teams"), o.teams],
+    [t("formed"), o.teams_formed, t("formedNote")],
+    [t("applicationsAccepted"), o.applications_accepted],
+    [t("invitesAccepted"), o.invites_accepted],
+    [t("storyVisits"), o.visits.story, t("last30")],
+    [t("linkVisits"), o.visits.link, t("last30")],
+    [t("openReports"), o.open_reports],
+    [t("suspendedCount"), o.suspended],
   ];
 
   return (
     <AdminShell>
       <section>
-        <SectionTitle title="Signups, last 30 days" count={signups} />
+        <SectionTitle title={t("signups")} count={signups} />
         <SignupChart days={o.signups} />
       </section>
       <dl className="mt-12 grid grid-cols-2 border-t border-line2 sm:grid-cols-3">
@@ -60,6 +64,8 @@ export default async function AdminOverviewPage() {
 // One bar per day in the accent, rounded at the top, 2px apart, on a recessive baseline. Each bar's title is its
 // tooltip; the list under it gives every day to screen readers.
 function SignupChart({ days }: { days: { day: string; count: number }[] }) {
+  const t = useTranslations("admin");
+  const locale = useLocale();
   const height = 120;
   const slot = 12;
   const bar = 10;
@@ -76,7 +82,7 @@ function SignupChart({ days }: { days: { day: string; count: number }[] }) {
             <g key={d.day}>
               {/* A full-height hit area, so short bars are easy to hover */}
               <rect x={i * slot} y={0} width={slot} height={height} className="fill-transparent">
-                <title>{`${shortDay(d.day)}: ${d.count}`}</title>
+                <title>{`${shortDay(d.day, locale)}: ${d.count}`}</title>
               </rect>
               {h > 0 && (
                 <path
@@ -90,12 +96,12 @@ function SignupChart({ days }: { days: { day: string; count: number }[] }) {
         <line x1={0} x2={days.length * slot} y1={height + 0.5} y2={height + 0.5} className="stroke-border" strokeWidth={1} />
       </svg>
       <figcaption className="flex justify-between text-meta text-muted">
-        <span>{shortDay(days[0].day)}</span>
-        {peak.count > 0 && <span>Most: {peak.count} on {shortDay(peak.day)}</span>}
-        <span>Today</span>
+        <span>{shortDay(days[0].day, locale)}</span>
+        {peak.count > 0 && <span>{t("most", { count: peak.count, day: shortDay(peak.day, locale) })}</span>}
+        <span>{t("today")}</span>
       </figcaption>
       <ul className="sr-only">
-        {days.map((d) => <li key={d.day}>{`${shortDay(d.day)}: ${d.count}`}</li>)}
+        {days.map((d) => <li key={d.day}>{`${shortDay(d.day, locale)}: ${d.count}`}</li>)}
       </ul>
     </figure>
   );

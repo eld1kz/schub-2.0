@@ -6,6 +6,8 @@ import { openSpotTitle } from "@/lib/roles";
 import { Avatar, type AvatarRing } from "./avatar";
 import { Icon } from "./icon";
 import { MonoLabel } from "./mono-label";
+import { useLocale, useTranslations } from "next-intl";
+import { label } from "@/i18n/t";
 
 export type Slot = {
   // Stays the same when the slot is filled
@@ -28,8 +30,6 @@ export type OpenSlot = { role: string; title: string; className: string; childre
 // `lg` is the team page's: a grid, with each member's name and `details` under their slot.
 // `wrapMember` puts a filled slot in a link, and `wrapOpen` makes an open one clickable (null: it stays as it is);
 // both come from the app's TeamRowSlots.
-const name = (s: Slot) => (s.member?.you ? "You" : s.member ? s.member.name || "Unnamed" : "Unavailable");
-
 export function TeamSlots({ slots, size = "sm", closed = false, wrapMember, wrapOpen }: {
   slots: Slot[];
   size?: "sm" | "lg";
@@ -37,6 +37,10 @@ export function TeamSlots({ slots, size = "sm", closed = false, wrapMember, wrap
   wrapMember?: (memberId: string, content: ReactNode) => ReactNode;
   wrapOpen?: (slot: OpenSlot) => ReactNode;
 }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const name = (s: Slot) => (s.member?.you ? t("ui.you") : s.member ? s.member.name || t("common.unnamed") : t("ui.unavailable"));
+  const roleName = (role: string) => label(t, "roles", role);
   // Slots seen open here: one of these that's filled now has just been filled
   const [wasOpen, setWasOpen] = useState<ReadonlySet<string>>(new Set());
   const unseen = slots.filter((s) => !s.filled && !wasOpen.has(s.id));
@@ -52,20 +56,20 @@ export function TeamSlots({ slots, size = "sm", closed = false, wrapMember, wrap
     const children = (
       <>
         {!closed && <Icon icon={Plus} />}
-        <span className={`line-clamp-2 leading-tight break-words ${type}`}>{role}</span>
-        <span className="sr-only">, {closed ? "not recruiting" : "open"}</span>
+        <span className={`line-clamp-2 leading-tight break-words ${type}`}>{roleName(role)}</span>
+        <span className="sr-only">{closed ? t("ui.notRecruiting") : t("ui.open")}</span>
       </>
     );
     const look = `flex flex-col items-center justify-center rounded-md border border-dashed px-1 text-center ${large ? "w-28" : "w-full"} ${box} ${closed ? "border-border text-muted" : "border-line2 text-ink2"}`;
-    const title = closed ? undefined : openSpotTitle(role);
+    const title = closed ? undefined : openSpotTitle(role, t, locale);
     const clickable = title && wrapOpen?.({ role, title, children, className: `${look} transition-colors hover:border-accent hover:text-accent` });
     return clickable || <span title={title} className={look}>{children}</span>;
   }
 
   return (
     <div className={`flex flex-col ${large ? "gap-3" : "gap-2"}`}>
-      {open.length > 0 && <MonoLabel as="p" tone="muted">Open · {open.map((s) => s.role).join(", ")}</MonoLabel>}
-      <ul aria-label="Team slots" className={large ? "grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-4" : "flex flex-wrap items-start gap-2"}>
+      {open.length > 0 && <MonoLabel as="p" tone="muted">{t("ui.openRoles", { roles: open.map((s) => roleName(s.role)).join(", ") })}</MonoLabel>}
+      <ul aria-label={t("ui.teamSlots")} className={large ? "grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-4" : "flex flex-wrap items-start gap-2"}>
         {slots.map((s) => {
           const content = (
             <>
@@ -73,7 +77,7 @@ export function TeamSlots({ slots, size = "sm", closed = false, wrapMember, wrap
                 <Avatar url={s.member?.avatar_url ?? ""} name={s.member?.name ?? ""} size={large ? "2xl" : "xl"} ring={s.member?.ring ?? null} />
               </span>
               {!large && <span className="sr-only">{name(s)}, </span>}
-              <span className={`line-clamp-2 w-full text-center leading-tight break-words ${type} ${s.member?.you ? "font-semibold text-accent" : "text-ink2"}`}>{s.role}</span>
+              <span className={`line-clamp-2 w-full text-center leading-tight break-words ${type} ${s.member?.you ? "font-semibold text-accent" : "text-ink2"}`}>{roleName(s.role)}</span>
               {large && <span className="w-full text-center text-base font-semibold break-words">{name(s)}</span>}
             </>
           );
@@ -94,7 +98,7 @@ export function TeamSlots({ slots, size = "sm", closed = false, wrapMember, wrap
           );
         })}
       </ul>
-      <p className="text-meta text-muted">{filled} of {slots.length} spots filled</p>
+      <p className="text-meta text-muted">{t("ui.filled", { filled, total: slots.length })}</p>
     </div>
   );
 }

@@ -175,6 +175,7 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | `Input`, `Textarea` | Form controls: 44px on phones, 40px from sm up. `small` (36px) in filter bars, `search` (40px, smaller text) over a list, `large` (44px everywhere) beside `lg` buttons |
 | `Combobox` | Every dropdown, never a native `<select>`. A popup from sm up, a bottom sheet on phones; a search field over 8 options. `label` always (it names the list), plus `labelled` when a `FieldLabel` points at `id`. `name` posts it with a form; `ref` focuses it or sets a validity message. Options take a `hint` (a count) and a `group`. `ComboboxPanel` is its open list, for `/design` |
 | `Switch` | An on/off setting posted as a checkbox, or saved at once with `onChange` |
+| `LanguageSwitch` | EN / RU, in the footers, on /login and in Settings. Pages use `app/language-switch.tsx`, which wires it to the saved choice |
 | `ErrorText` | An error. `under` right under a field, `size="sm"` for the whole form, `as="span"` in a row of buttons |
 | `Chip`, `ChipList` | Skills. `sm` (mono, the default) under an entry; `md` with where the skill is used |
 | `ToggleChip` | A picked-or-not button: role pickers, filters |

@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { useTranslations } from "next-intl";
 
 // Text inputs and their labels (DESIGN.md)
 export const inputClass = "w-full rounded-md border border-line2 bg-transparent px-3 outline-none focus:border-accent focus:ring-1 focus:ring-accent user-invalid:border-danger user-invalid:focus:ring-danger";
@@ -26,12 +27,13 @@ export function FieldLabel({ htmlFor, required = false, optional = false, quiet 
   as?: "label" | "legend" | "span";
   children: ReactNode;
 }) {
+  const t = useTranslations("common");
   const Tag = as;
   return (
     <Tag htmlFor={as === "label" ? htmlFor : undefined} className={`mb-1.5 block ${quiet ? "text-meta text-ink2" : "text-sm font-medium"}`}>
       {children}
       {required && <span aria-hidden className="ml-0.5 text-accent">*</span>}
-      {optional && <span className="font-normal text-muted"> ({optional === true ? "optional" : optional})</span>}
+      {optional && <span className="font-normal text-muted"> ({optional === true ? t("optional") : optional})</span>}
     </Tag>
   );
 }

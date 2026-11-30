@@ -4,6 +4,7 @@ import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import type { SaveResult } from "@/app/actions";
 import { Button, CloseIcon, ErrorText, IconButton, Modal, ModalGrabber, buttonClass, useToast, Icon, FormErrors, useFormCheck } from "@/components/ui";
+import { useTranslations } from "next-intl";
 
 type Props = {
   title: string;
@@ -25,6 +26,8 @@ type Props = {
   // Text of the Save button, and of the toast after it worked
   submit?: string;
   done?: string;
+  // What `remove` deletes, for its button and question
+  noun?: "experience" | "award" | "project" | "entry";
   // Show the check as soon as Save is pressed (Apply), taking it back if it fails
   optimistic?: boolean;
   children: ReactNode;
@@ -38,7 +41,9 @@ function PencilIcon() {
 
 // One section's form in a modal: a bottom sheet on phones, near the top of the screen from sm up.
 // The native modal dialog traps focus, closes on Escape and hands focus back to the trigger.
-export function EditDialog({ title, trigger, custom, defaultOpen = false, label, cta = label, note, save, remove, tall = false, submit = "Save", done = "Saved", optimistic = false, children }: Props) {
+export function EditDialog({ title, trigger, custom, defaultOpen = false, label, cta = label, note, save, remove, tall = false, submit, done, noun = "entry", optimistic = false, children }: Props) {
+  const t = useTranslations("edit");
+  const root = useTranslations();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(defaultOpen);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
@@ -63,7 +68,6 @@ export function EditDialog({ title, trigger, custom, defaultOpen = false, label,
     setOpen(true);
   }
   const close = () => dialog.current?.close();
-  const noun = title.replace(/^(Edit|Add) /i, "").toLowerCase();
 
   // Not a form `action`: React would reset the fields after it, even when the save failed
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -81,17 +85,17 @@ export function EditDialog({ title, trigger, custom, defaultOpen = false, label,
       setSaved(true);
       await new Promise((resolve) => setTimeout(resolve, 500));
       close();
-      toast(done);
+      toast(done ?? t("saveDone"));
     });
   }
 
   function onDelete() {
-    if (!remove || !confirm(`Delete this ${noun}?`)) return;
+    if (!remove || !confirm(t("deleteConfirm", { noun }))) return;
     startDelete(async () => {
       const result = await remove();
       if (result.error) return setError({ message: result.error });
       close();
-      toast("Deleted");
+      toast(t("deleted"));
     });
   }
 
@@ -152,16 +156,16 @@ export function EditDialog({ title, trigger, custom, defaultOpen = false, label,
             {!tall && <ModalGrabber />}
             {/* Phones: Cancel, title and Save across the top (Save moves to the bottom when tall). From sm up: title and a close button. */}
             <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-4 pt-3 pb-3 sm:px-6 sm:py-4">
-              <button type="button" onClick={close} className="text-base text-ink2 sm:hidden">Cancel</button>
+              <button type="button" onClick={close} className="text-base text-ink2 sm:hidden">{t("cancel")}</button>
               <h2 className="text-base font-semibold sm:text-xl sm:tracking-snug">{title}</h2>
               {tall ? (
                 <span aria-hidden className="w-12 sm:hidden" />
               ) : (
                 <Button variant="bare" pending={saving && !saved} done={saved} className="text-base font-semibold text-accent sm:hidden">
-                  {submit}
+                  {submit ?? root("common.save")}
                 </Button>
               )}
-              <IconButton label="Close" onClick={close} className="hidden sm:grid"><CloseIcon /></IconButton>
+              <IconButton label={root("common.close")} onClick={close} className="hidden sm:grid"><CloseIcon /></IconButton>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-6 sm:pb-0">
               <FormErrors missing={missing} saved={error}>{children}</FormErrors>
@@ -171,13 +175,13 @@ export function EditDialog({ title, trigger, custom, defaultOpen = false, label,
               {note && <p className="text-meta text-ink2">{note}</p>}
               {remove && (
                 <Button type="button" variant="bare" onClick={onDelete} pending={deleting} className={`text-sm text-ink2 hover:text-danger ${tall ? "" : "ml-auto sm:ml-0"}`}>
-                  Delete {noun}
+                  {t("delete", { noun })}
                 </Button>
               )}
               <div className={`${tall ? "flex flex-1 justify-end" : "hidden sm:flex"} ml-auto gap-2`}>
-                <Button type="button" variant="secondary" showFrom="sm" shortcut="Esc" onClick={close}>Cancel</Button>
+                <Button type="button" variant="secondary" showFrom="sm" shortcut="Esc" onClick={close}>{t("cancel")}</Button>
                 <Button size={tall ? "touch" : "md"} full={tall && !remove} pending={saving && !saved} done={saved}>
-                  {submit}
+                  {submit ?? root("common.save")}
                 </Button>
               </div>
             </div>

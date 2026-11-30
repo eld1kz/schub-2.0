@@ -1,3 +1,4 @@
+import { tEn } from "@/i18n/testing";
 import { describe, expect, it } from "vitest";
 import { currentEntry, memberSummary, recruitingRoles, teamMembers, teamRank, universitiesLabel, withCurrentEvent, type Entry, type Member, type TeamSummary } from "./teams";
 
@@ -126,9 +127,9 @@ describe("teamRank", () => {
 
 describe("universitiesLabel", () => {
   it("names up to two, then the first and how many more", () => {
-    expect(universitiesLabel([])).toBe("");
-    expect(universitiesLabel(["KAIST"])).toBe("KAIST");
-    expect(universitiesLabel(["KAIST", "Korea University"])).toBe("KAIST, Korea University");
-    expect(universitiesLabel(["KAIST", "Korea University", "Seoul National University"])).toBe("KAIST + 2 more");
+    expect(universitiesLabel([], tEn)).toBe("");
+    expect(universitiesLabel(["KAIST"], tEn)).toBe("KAIST");
+    expect(universitiesLabel(["KAIST", "Korea University"], tEn)).toBe("KAIST, Korea University");
+    expect(universitiesLabel(["KAIST", "Korea University", "Seoul National University"], tEn)).toBe("KAIST + 2 more");
   });
 });

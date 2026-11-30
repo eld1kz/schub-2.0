@@ -10,6 +10,8 @@ import { PeopleFilters } from "./people-filters";
 import { peopleHref, readPeopleQuery } from "./people-query";
 import { suitedModes, workStyleLine } from "@/lib/languages";
 import { Chip, ChipList, ButtonLink, EmptyState } from "@/components/ui";
+import { getTranslations } from "next-intl/server";
+import { label } from "@/i18n/t";
 
 const chipCount = 12;
 const pageSize = 20;
@@ -20,6 +22,8 @@ export const instant = false;
 // and pages; open-to-collaborate people come first, then the most recently updated. Within a page, the best
 // match comes first (the score is computed in lib/match.ts, so it can't order the query itself).
 export default async function PeoplePage(props: PageProps<"/people">) {
+  const t = await getTranslations("people");
+  const root = await getTranslations();
   const filters = readPeopleQuery(await props.searchParams);
   const { skills: selected, page } = filters;
   // Every filter but the page, for links that change one of them
@@ -68,13 +72,13 @@ export default async function PeoplePage(props: PageProps<"/people">) {
   const chips = [...top, ...selected.filter((s) => !top.includes(s))];
 
   const matches = (people ?? [])
-    .map((p) => ({ ...p, score: matchScore(p, me).score, reason: matchReason(p, me) }))
+    .map((p) => ({ ...p, score: matchScore(p, me).score, reason: matchReason(p, me, root) }))
     .sort((a, b) => Number(b.open_to_collaborate) - Number(a.open_to_collaborate) || b.score - a.score);
 
   return (
     <div className="flex flex-col gap-6">
       <PeopleFilters query={filters} />
-      <nav aria-label="Filter by skill" className="flex flex-wrap items-center gap-1.5">
+      <nav aria-label={t("filterSkill")} className="flex flex-wrap items-center gap-1.5">
         {chips.map((s) => {
           const on = selected.includes(s);
           return (
@@ -84,19 +88,19 @@ export default async function PeoplePage(props: PageProps<"/people">) {
               aria-current={on ? "true" : undefined}
               className={`rounded-sm px-2 py-1 text-sm ${on ? "bg-foreground font-medium text-background" : "border border-line2 text-ink2 hover:border-muted hover:text-foreground"}`}
             >
-              {s}
+              {label(root, "skills", s)}
             </Link>
           );
         })}
-        {filtered && <Link href="/people" className="ml-2 text-sm font-medium text-accent hover:underline">Clear filters</Link>}
+        {filtered && <Link href="/people" className="ml-2 text-sm font-medium text-accent hover:underline">{t("clear")}</Link>}
       </nav>
 
       {matches.length === 0 ? (
         <EmptyState
           icon={UserSearch}
-          action={<ButtonLink href={filtered ? "/people" : "/people/connections"} variant="secondary" size="sm">{filtered ? "Clear filters" : "See your connections"}</ButtonLink>}
+          action={<ButtonLink href={filtered ? "/people" : "/people/connections"} variant="secondary" size="sm">{filtered ? t("clear") : t("seeConnections")}</ButtonLink>}
         >
-          {filtered ? "No one matches these filters." : "You've connected with or asked everyone here so far."}
+          {filtered ? t("noMatch") : t("allAsked")}
         </EmptyState>
       ) : (
         <div className="flex flex-col">
@@ -113,18 +117,18 @@ export default async function PeoplePage(props: PageProps<"/people">) {
                 open={p.open_to_collaborate}
                 actions={
                   <>
-                    <span className="text-meta text-muted tabular-nums">{p.score}% match</span>
+                    <span className="text-meta text-muted tabular-nums">{t("match", { score: p.score })}</span>
                     <ConnectButton profileId={p.id} status={statusWith(p.id)} isGuest={isGuest} size="sm" />
                   </>
                 }
               >
                 {p.university && <p className="text-meta text-muted">{p.university}</p>}
-                {workStyleLine(p) && <p className="text-meta text-ink2">{workStyleLine(p)}</p>}
+                {workStyleLine(p, root) && <p className="text-meta text-ink2">{workStyleLine(p, root)}</p>}
                 {(skills.length > 0 || p.reason) && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     {skills.length > 0 && (
                       <ChipList>
-                        {skills.map((s) => <Chip key={s}>{s}</Chip>)}
+                        {skills.map((s) => <Chip key={s}>{label(root, "skills", s)}</Chip>)}
                       </ChipList>
                     )}
                     {p.reason && <p className="text-meta font-medium text-accent">{p.reason}</p>}
@@ -132,10 +136,10 @@ export default async function PeoplePage(props: PageProps<"/people">) {
                 )}
                 {p.open_to_collaborate && (
                   <p className="text-meta">
-                    {p.wanted_roles.length > 0 ? <><span className="text-muted">Open to:</span> {p.wanted_roles.join(", ")}</> : <span className="text-muted">Open to a team</span>}
+                    {p.wanted_roles.length > 0 ? t.rich("openTo", { roles: p.wanted_roles.map((r: string) => label(root, "roles", r)).join(", "), m: (c) => <span className="text-muted">{c}</span> }) : <span className="text-muted">{t("open")}</span>}
                   </p>
                 )}
-                {!p.open_to_collaborate && <p className="text-meta text-muted">Not open to a team</p>}
+                {!p.open_to_collaborate && <p className="text-meta text-muted">{t("notOpen")}</p>}
               </PersonRow>
             );
           })}
@@ -143,10 +147,10 @@ export default async function PeoplePage(props: PageProps<"/people">) {
       )}
 
       {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-between border-t border-border pt-4 text-sm">
-          {page > 1 ? <Link href={at({ page: page - 1 })} className="font-semibold text-accent hover:underline">Previous</Link> : <span />}
-          <span className="text-muted tabular-nums">Page {page} of {pages}</span>
-          {page < pages ? <Link href={at({ page: page + 1 })} className="font-semibold text-accent hover:underline">Next</Link> : <span />}
+        <nav aria-label={t("pages")} className="flex items-center justify-between border-t border-border pt-4 text-sm">
+          {page > 1 ? <Link href={at({ page: page - 1 })} className="font-semibold text-accent hover:underline">{t("previous")}</Link> : <span />}
+          <span className="text-muted tabular-nums">{t("pageOf", { page, pages })}</span>
+          {page < pages ? <Link href={at({ page: page + 1 })} className="font-semibold text-accent hover:underline">{t("next")}</Link> : <span />}
         </nav>
       )}
     </div>

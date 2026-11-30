@@ -1,5 +1,6 @@
+import { tEn } from "@/i18n/testing";
 import { describe, expect, it } from "vitest";
-import { COUNTRY_OPTIONS } from "./countries";
+import { countryChoices } from "./countries";
 import { countryOptions, filtersHref, forYou, forYouLabel, matches, readFilters, sortListings, type Listing } from "./opportunity-filters";
 
 const event = (over: Partial<Listing> & { id: string }): Listing & { id: string } => ({
@@ -47,8 +48,8 @@ describe("for you", () => {
   });
 
   it("says what it shows", () => {
-    expect(forYouLabel(korean)).toBe("South Korea or online, in Korean or English");
-    expect(forYouLabel({ country: null, languages: ["Russian"] })).toBe("in Russian");
+    expect(forYouLabel(korean, tEn)).toBe("South Korea or online, in Korean or English");
+    expect(forYouLabel({ country: null, languages: ["Russian"] }, tEn)).toBe("in Russian");
   });
 });
 
@@ -90,23 +91,23 @@ describe("countryOptions", () => {
   const brief = (options: ReturnType<typeof countryOptions>) => options.map((o) => [o.value, "hint" in o ? o.hint : null]);
 
   it("lists online, Korea, then countries with events, with counts", () => {
-    expect(brief(countryOptions(all)).slice(0, 3)).toEqual([["online", "1"], ["KR", "2"], ["JP", "1"]]);
+    expect(brief(countryOptions(tEn, "en", all)).slice(0, 3)).toEqual([["online", "1"], ["KR", "2"], ["JP", "1"]]);
   });
 
   it("then every other country by name, under Other countries and without a count", () => {
-    const rest = countryOptions(all).slice(3);
+    const rest = countryOptions(tEn, "en", all).slice(3);
     expect(rest.every((o) => "group" in o && o.group === "Other countries" && !("hint" in o))).toBe(true);
     expect(rest.map((o) => o.label)).toEqual(rest.map((o) => o.label).sort((a, b) => a.localeCompare(b)));
     expect(rest.some((o) => o.value === "KR" || o.value === "JP")).toBe(false);
-    expect(countryOptions(all)).toHaveLength(COUNTRY_OPTIONS.length + 1);
+    expect(countryOptions(tEn, "en", all)).toHaveLength(countryChoices().length + 1);
   });
 
   it("keeps a country with events in its place when the other filters leave none of them", () => {
-    expect(brief(countryOptions(all, [online])).slice(0, 3)).toEqual([["online", "1"], ["KR", "0"], ["JP", "0"]]);
+    expect(brief(countryOptions(tEn, "en", all, [online])).slice(0, 3)).toEqual([["online", "1"], ["KR", "0"], ["JP", "0"]]);
   });
 
   it("has online and Korea on top even with no events", () => {
-    expect(brief(countryOptions([])).slice(0, 2)).toEqual([["online", "0"], ["KR", "0"]]);
-    expect(countryOptions([])[2]).toMatchObject({ group: "Other countries" });
+    expect(brief(countryOptions(tEn, "en", [])).slice(0, 2)).toEqual([["online", "0"], ["KR", "0"]]);
+    expect(countryOptions(tEn, "en", [])[2]).toMatchObject({ group: "Other countries" });
   });
 });

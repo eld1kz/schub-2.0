@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AwardMark } from "../award-mark";
 import { Avatar, Row } from "@/components/ui";
 import { PersonLink } from "../person-link";
+import { useTranslations } from "next-intl";
 
 // One person in a People tab: avatar, name and headline, details under them, and actions on the right
 export function PersonRow({ id, name, headline, avatarUrl, awarded = false, open = false, children, actions }: {
@@ -16,6 +17,7 @@ export function PersonRow({ id, name, headline, avatarUrl, awarded = false, open
   children?: ReactNode;
   actions?: ReactNode;
 }) {
+  const t = useTranslations("common");
   return (
     <Row
       flush
@@ -28,7 +30,7 @@ export function PersonRow({ id, name, headline, avatarUrl, awarded = false, open
       }
     >
       <span className="flex items-center gap-1.5">
-        <PersonLink id={id} data-row-main className="w-fit text-base font-semibold hover:text-accent">{name || "Unnamed"}</PersonLink>
+        <PersonLink id={id} data-row-main className="w-fit text-base font-semibold hover:text-accent">{name || t("unnamed")}</PersonLink>
         {awarded && <AwardMark />}
       </span>
       {headline && <p className="text-sm leading-snug text-ink2">{headline}</p>}

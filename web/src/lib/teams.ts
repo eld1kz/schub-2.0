@@ -1,6 +1,7 @@
 import type { createClient } from "@/lib/supabase/server";
 import { hasEnded, lastDay, nextDate } from "@/lib/opportunities";
 import type { IdeaStatus } from "@/lib/ideas";
+import type { T } from "@/i18n/t";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -8,9 +9,9 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 export type Member = { id: string; name: string; avatar_url: string; university: string; open_to_collaborate: boolean; share_photo: boolean };
 
 // How far a team got in an event it entered (supabase/team-entries.sql), in order
-export const ENTRY_STATUSES = { going: "Going", registered: "Registered", submitted: "Submitted", placed: "Placed" } as const;
-export type EntryStatus = keyof typeof ENTRY_STATUSES;
-export const isEntryStatus = (s: unknown): s is EntryStatus => typeof s === "string" && Object.hasOwn(ENTRY_STATUSES, s);
+export const ENTRY_STATUSES = ["going", "registered", "submitted", "placed"] as const;
+export type EntryStatus = (typeof ENTRY_STATUSES)[number];
+export const isEntryStatus = (s: unknown): s is EntryStatus => ENTRY_STATUSES.includes(s as EntryStatus);
 
 // `url`: the official page, where teams register
 export type TeamEvent = { id: string; title: string; url: string; deadline: string | null; starts_at: string | null; ends_at: string | null };
@@ -105,8 +106,8 @@ export function teamRank(team: TeamSummary, lookingFor: Set<string>, connections
 }
 
 // Universities on a team row: up to two names, otherwise the first and how many more, so the line stays short
-export function universitiesLabel(universities: string[]) {
-  return universities.length <= 2 ? universities.join(", ") : `${universities[0]} + ${universities.length - 1} more`;
+export function universitiesLabel(universities: string[], t: T) {
+  return universities.length <= 2 ? universities.join(", ") : t("teams.universitiesMore", { first: universities[0], n: universities.length - 1 });
 }
 
 // Your teams, for an event's actions: the ones you started, then the ones you're on, with the events each entered

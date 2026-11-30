@@ -4,29 +4,34 @@ import { isReportKind, targetPath } from "@/lib/reports";
 import { AdminShell, when } from "../admin-shell";
 import { PersonLink } from "../../person-link";
 import { EmptyState, MonoLabel, SectionTitle } from "@/components/ui";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { MessageKey, T } from "@/i18n/t";
 
 export const instant = false;
 
 type Entry = { id: number; admin_id: string; action: string; target_type: "person" | "team" | "event" | "feedback"; target_id: string; reason: string; details: Record<string, unknown>; created_at: string };
 
-const actions = ["hide", "restore", "suspend", "unsuspend", "dismiss", "feature", "unfeature", "edit", "done"];
+const actions = ["hide", "restore", "suspend", "unsuspend", "dismiss", "feature", "unfeature", "edit", "done"] as const;
 const perPage = 50;
 
 // What changed, in a line: before and after for edits, hides and features; how many reports it closed
-function detailLine(d: Record<string, unknown>) {
+function detailLine(d: Record<string, unknown>, t: T) {
   const parts: string[] = [];
   const before = d.before;
   const after = d.after;
   if (before && typeof before === "object" && after && typeof after === "object") {
     for (const key of Object.keys(after)) parts.push(`${key}: ${JSON.stringify((before as Record<string, unknown>)[key])} → ${JSON.stringify((after as Record<string, unknown>)[key])}`);
   } else if (before !== undefined) parts.push(`${String(before)} → ${String(after)}`);
-  if (Array.isArray(d.reports) && d.reports.length > 0) parts.push(`${d.reports.length} ${d.reports.length === 1 ? "report" : "reports"} closed`);
-  if (typeof d.suspended_for === "string") parts.push(`was suspended for: ${d.suspended_for}`);
+  if (Array.isArray(d.reports) && d.reports.length > 0) parts.push(t("admin.closed", { n: d.reports.length }));
+  if (typeof d.suspended_for === "string") parts.push(t("admin.wasSuspended", { reason: d.suspended_for }));
   return parts.join(" · ");
 }
 
 // The audit log, read-only (nobody can change it: supabase/admin.sql), newest first, filterable
 export default async function AdminLogPage(props: PageProps<"/admin/log">) {
+  const t = await getTranslations("admin");
+  const root = await getTranslations();
+  const locale = await getLocale();
   const { supabase } = await requireAdmin("/admin/log");
   const params = await props.searchParams;
   const action = actions.find((a) => a === params.action) ?? null;
@@ -49,7 +54,7 @@ export default async function AdminLogPage(props: PageProps<"/admin/log">) {
     ids("event").length ? supabase.from("opportunities").select("id, title").in("id", ids("event")) : { data: [] },
   ]);
   const names = new Map<string, string>([
-    ...(people.data ?? []).map((p) => [p.id, p.name || "Unnamed"] as [string, string]),
+    ...(people.data ?? []).map((p) => [p.id, p.name || root("common.unnamed")] as [string, string]),
     ...(teams.data ?? []).map((t) => [t.id, t.title] as [string, string]),
     ...(events.data ?? []).map((o) => [o.id, o.title] as [string, string]),
   ]);
@@ -69,46 +74,46 @@ export default async function AdminLogPage(props: PageProps<"/admin/log">) {
     <AdminShell>
       <div className="flex flex-col gap-2 pb-6">
         <div className="flex flex-wrap gap-1">
-          {chip("Every action", href({ action: null, page: null }), !action)}
-          {actions.map((a) => chip(a[0].toUpperCase() + a.slice(1), href({ action: a, page: null }), action === a))}
+          {chip(t("everyAction"), href({ action: null, page: null }), !action)}
+          {actions.map((a) => chip(t(`action.${a}`), href({ action: a, page: null }), action === a))}
         </div>
         <div className="flex flex-wrap gap-1">
-          {chip("Everything", href({ type: null, page: null }), !kind)}
-          {(["person", "team", "event", "feedback"] as const).map((k) => chip(k === "person" ? "People" : k === "team" ? "Teams" : k === "event" ? "Events" : "Feedback", href({ type: k, page: null }), kind === k))}
-          {target && chip(`Only ${names.get(target) ?? "this one"} ×`, href({ target: null, page: null }), true)}
+          {chip(t("everything"), href({ type: null, page: null }), !kind)}
+          {(["person", "team", "event", "feedback"] as const).map((k) => chip(t(`kinds.${k}`), href({ type: k, page: null }), kind === k))}
+          {target && chip(t("only", { name: names.get(target) ?? t("thisOne") }), href({ target: null, page: null }), true)}
         </div>
       </div>
 
-      <SectionTitle title="Log" count={count ?? 0} />
+      <SectionTitle title={t("logTitle")} count={count ?? 0} />
       {entries.length === 0 ? (
-        <EmptyState>Nothing logged yet.</EmptyState>
+        <EmptyState>{t("nothingLogged")}</EmptyState>
       ) : (
         <ol>
           {entries.map((e) => (
             <li key={e.id} className="flex flex-col gap-1 border-b border-border py-3 text-sm">
               <p className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-semibold">{names.get(e.admin_id) ?? "A former admin"}</span>
-                <MonoLabel tone="muted">{e.action}</MonoLabel>
+                <span className="font-semibold">{names.get(e.admin_id) ?? t("formerAdmin")}</span>
+                <MonoLabel tone="muted">{root.has(`admin.action.${e.action}` as MessageKey) ? root(`admin.action.${e.action}` as MessageKey) : e.action}</MonoLabel>
                 {e.target_type === "person" ? (
-                  <PersonLink id={e.target_id} className="font-medium hover:text-accent">{names.get(e.target_id) ?? "Deleted person"}</PersonLink>
+                  <PersonLink id={e.target_id} className="font-medium hover:text-accent">{names.get(e.target_id) ?? t("deletedPerson")}</PersonLink>
                 ) : e.target_type === "feedback" ? (
-                  <Link href="/admin/feedback" className="font-medium hover:text-accent">a feedback message</Link>
+                  <Link href="/admin/feedback" className="font-medium hover:text-accent">{t("feedbackMessage")}</Link>
                 ) : (
-                  <Link href={targetPath(e.target_type, e.target_id)} className="font-medium hover:text-accent">{names.get(e.target_id) ?? `Deleted ${e.target_type}`}</Link>
+                  <Link href={targetPath(e.target_type, e.target_id)} className="font-medium hover:text-accent">{names.get(e.target_id) ?? t("deletedKind", { kind: t(`kind.${e.target_type}`) })}</Link>
                 )}
-                <Link href={href({ target: e.target_id, page: null })} className="text-meta text-muted hover:text-foreground">history</Link>
+                <Link href={href({ target: e.target_id, page: null })} className="text-meta text-muted hover:text-foreground">{t("history")}</Link>
               </p>
               {e.reason && <p className="text-base">{e.reason}</p>}
-              {detailLine(e.details) && <p className="break-words text-ink2">{detailLine(e.details)}</p>}
-              <p className="text-meta text-muted">{when(e.created_at)}</p>
+              {detailLine(e.details, root) && <p className="break-words text-ink2">{detailLine(e.details, root)}</p>}
+              <p className="text-meta text-muted">{when(e.created_at, locale)}</p>
             </li>
           ))}
         </ol>
       )}
       {pages > 1 && (
-        <nav aria-label="Pages" className="flex justify-between pt-4 text-sm font-medium">
-          {page > 1 ? <Link href={href({ page: String(page - 1) })} className="hover:text-accent">Newer</Link> : <span />}
-          {page < pages ? <Link href={href({ page: String(page + 1) })} className="hover:text-accent">Older</Link> : <span />}
+        <nav aria-label={t("pages")} className="flex justify-between pt-4 text-sm font-medium">
+          {page > 1 ? <Link href={href({ page: String(page - 1) })} className="hover:text-accent">{t("newer")}</Link> : <span />}
+          {page < pages ? <Link href={href({ page: String(page + 1) })} className="hover:text-accent">{t("older")}</Link> : <span />}
         </nav>
       )}
     </AdminShell>

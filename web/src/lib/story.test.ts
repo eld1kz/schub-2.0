@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clampLines, eventLine, firstName, fitSize, headline, mayShowPhoto, qrPath, storyLang, storyVersion, withArticle, wrap } from "./story";
+import { clampLines, firstName, fitSize, mayShowPhoto, qrPath, storyLang, storyVersion, withArticle, wrap } from "./story";
+import { eventLine, headline, previewDescription } from "./story-text";
 
 describe("withArticle", () => {
   it("picks a or an by the sound, and leaves other scripts alone", () => {
@@ -43,7 +44,6 @@ describe("Korean", () => {
     expect(storyLang(["대학생을 위한 AI 스터디 메이트", "iOS 개발자", "디자이너"])).toBe("ko");
     expect(storyLang(["AI study buddy", "iOS developer"])).toBe("en");
     expect(storyLang(["Study buddy for 대학생", "Designer"])).toBe("en");
-    expect(storyLang(["Сервис для поиска команды", "Дизайнер"])).toBe("en");
   });
 
   it("reads naturally, with the right particles", () => {
@@ -63,6 +63,22 @@ describe("Korean", () => {
     expect(eventLine(event, "2026-11-19", "ko")).toEqual({ name: "IMAGINE CUP", left: "12일 남음", soon: false });
     expect(eventLine(event, "2026-12-01", "ko").left).toBe("오늘까지");
     expect(eventLine(null, "2026-11-19", "ko").name).toBe("자체 프로젝트");
+  });
+});
+
+describe("Russian", () => {
+  it("is used when most of the title's and roles' letters are Cyrillic", () => {
+    expect(storyLang(["Сервис для поиска команды", "Designer"])).toBe("ru");
+  });
+
+  it("names roles in Russian and counts in Russian", () => {
+    expect(headline(["Designer", "Backend"], null, "ru").line).toBe("Ищем: Дизайнер и Backend");
+    expect(headline(["Backend", "Designer", "Data"], null, "ru")).toEqual({ line: "Ищем ещё 3 человека", list: ["Backend", "Дизайнер", "Данные"] });
+    const event = (deadline: string) => ({ title: "Imagine Cup", deadline, starts_at: null, ends_at: null });
+    expect(eventLine(event("2026-11-20"), "2026-11-19", "ru").left).toBe("ОСТАЛСЯ 1 ДЕНЬ");
+    expect(eventLine(event("2026-11-21"), "2026-11-19", "ru").left).toBe("ОСТАЛОСЬ 2 ДНЯ");
+    expect(eventLine(event("2026-11-24"), "2026-11-19", "ru").left).toBe("ОСТАЛОСЬ 5 ДНЕЙ");
+    expect(previewDescription([], null, false, "ru")).toBe("Все роли заняты · Свой проект");
   });
 });
 

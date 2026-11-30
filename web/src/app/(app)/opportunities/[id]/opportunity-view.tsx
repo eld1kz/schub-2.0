@@ -2,11 +2,12 @@ import { Medal, UserSearch } from "lucide-react";
 import Link from "next/link";
 import { matchScore, type MatchableProfile } from "@/lib/match";
 import { knownSkills } from "@/lib/skills";
-import { ELIGIBILITY, SOON_DAYS, dateRange, daysLabel, daysUntil, formatDay, isEligibility, opportunityTypes, placeLabel, type OpportunityType } from "@/lib/opportunities";
+import { SOON_DAYS, dateRange, daysLabel, daysUntil, formatDay, isEligibility, placeLabel, type OpportunityType } from "@/lib/opportunities";
+import { label } from "@/i18n/t";
 import { countryName } from "@/lib/countries";
 import { deleteOpportunity } from "@/app/actions";
 import { teamMembers, type EnterableTeam, type MyEntry, type TeamSummary } from "@/lib/teams";
-import { goingLabel, tallyGoing } from "@/lib/connections";
+import { tallyGoing } from "@/lib/connections";
 import type { Award } from "@/lib/awards";
 import { formatMonth } from "@/lib/portfolio";
 import { ConnectButton } from "../../connect-button";
@@ -17,6 +18,7 @@ import { EventActions } from "../event-actions";
 import { Avatar, ButtonAnchor, Chip, ChipList, EmptyState, MonoLabel, PageHeader, Section, ToastProvider, SubmitButton, ButtonLink } from "@/components/ui";
 import { PersonLink } from "../../person-link";
 import { ReportLink } from "../../report-link";
+import { useLocale, useTranslations } from "next-intl";
 
 export type Opportunity = {
   id: string;
@@ -76,7 +78,9 @@ type Props = {
 
 // One placing team: the placement in the label column, then the people, prize, project and month
 function PlacedAward({ award: a }: { award: Award }) {
-  const details = [a.prize_name, formatMonth(a.awarded_on)].filter(Boolean).join(" · ");
+  const t = useTranslations();
+  const locale = useLocale();
+  const details = [a.prize_name, formatMonth(a.awarded_on, locale)].filter(Boolean).join(" · ");
   return (
     <article className="flex flex-col gap-2 border-b border-border py-4 first:pt-0 sm:grid sm:grid-cols-label sm:gap-6">
       <Placement placement={a.placement} className="sm:pt-1" />
@@ -86,7 +90,7 @@ function PlacedAward({ award: a }: { award: Award }) {
             <li key={p.id}>
               <PersonLink id={p.id} className="flex items-center gap-2 text-base font-medium hover:text-accent">
                 <Avatar url={p.avatar_url} name={p.name} size="xs" />
-                {p.name || "Unnamed"}
+                {p.name || t("common.unnamed")}
               </PersonLink>
             </li>
           ))}
@@ -108,6 +112,8 @@ function PlacedAward({ award: a }: { award: Award }) {
 
 // People come here to find teammates, so that comes first; the official page has the details
 export function OpportunityView({ o, participants, me, statusWith, connections, myReport, canDelete, teams, myEntry, enterable, over, placed, awarded, userId, isGuest, today }: Props) {
+  const t = useTranslations();
+  const locale = useLocale();
   const mine = participants.find((p) => p.user_id === userId);
   const others = participants
     .filter((p) => p.user_id !== userId)
@@ -120,8 +126,8 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
     teams.flatMap((t) => teamMembers(t).map((m) => ({ opportunity_id: o.id, user_id: m.id }))),
     connections,
   ).get(o.id);
-  const place = placeLabel(o);
-  const dates = dateRange(o.starts_at, o.ends_at);
+  const place = placeLabel(o, t, locale);
+  const dates = dateRange(o.starts_at, o.ends_at, t, locale);
   const deadlineDays = o.deadline && o.deadline >= today ? daysUntil(o.deadline, today) : null;
   const canReport = o.submitted_by !== userId && !isGuest;
 
@@ -134,41 +140,41 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
         className="pb-8 sm:pb-12"
         eyebrow={
           <MonoLabel as="p" tone="muted">
-            {opportunityTypes[o.type]}
-            {o.featured && <span className="text-accent"> · Featured</span>}
+            {t(`lists.opportunityTypes.${o.type}`)}
+            {o.featured && <span className="text-accent"> · {t("opportunities.featured")}</span>}
           </MonoLabel>
         }
-        action={<ButtonAnchor href={o.url} variant="secondary">Official page ↗</ButtonAnchor>}
+        action={<ButtonAnchor href={o.url} variant="secondary">{t("opportunities.officialPage")}</ButtonAnchor>}
       >
         {o.organizer && <p className="text-lg text-ink2">{o.organizer}</p>}
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-base">
           {place && <span>{place}</span>}
-          {o.languages.length > 0 && <span>{o.languages.join(", ")}</span>}
+          {o.languages.length > 0 && <span>{o.languages.map((l) => label(t, "languages", l)).join(", ")}</span>}
           {dates && <span className="tabular-nums">{dates}</span>}
           {o.deadline && (
             <span className="tabular-nums">
-              Apply by {formatDay(o.deadline)}
+              {t("opportunities.applyBy", { date: formatDay(o.deadline, locale) })}
               {deadlineDays === null ? (
-                <span className="text-muted"> · closed</span>
+                <span className="text-muted"> {t("opportunities.closed")}</span>
               ) : (
-                <span className={deadlineDays <= SOON_DAYS ? "font-semibold text-accent" : "text-muted"}> · {daysLabel(deadlineDays)}</span>
+                <span className={deadlineDays <= SOON_DAYS ? "font-semibold text-accent" : "text-muted"}> · {daysLabel(deadlineDays, t)}</span>
               )}
             </span>
           )}
         </p>
         {going && (
           <a href={going.onTeam ? "#teams" : "#looking"} className="mt-1 w-fit text-base font-medium text-accent hover:underline">
-            {goingLabel(going.people.size)}
+            {t("opportunities.going", { n: going.people.size })}
           </a>
         )}
         {isEligibility(o.eligibility) && o.eligibility !== "anyone" && (
           <p className="text-sm text-ink2">
-            Who can join: {o.eligibility === "country" ? `only people in ${countryName(o.country)}` : ELIGIBILITY[o.eligibility]}
+            {t("opportunities.whoCanJoinLine", { who: o.eligibility === "country" ? t("opportunities.onlyIn", { country: countryName(o.country, locale) }) : t(`lists.eligibility.${o.eligibility}`) })}
             {o.eligibility_note && <span className="text-muted"> · {o.eligibility_note}</span>}
           </p>
         )}
-        {o.status !== "live" && <p className="font-mono text-xs text-muted uppercase">{o.status}</p>}
-        {o.status === "live" && o.needs_review && <p className="font-mono text-xs text-muted uppercase">Imported, waiting for review</p>}
+        {o.status !== "live" && <p className="font-mono text-xs text-muted uppercase">{label(t, "eventStatus", o.status)}</p>}
+        {o.status === "live" && o.needs_review && <p className="font-mono text-xs text-muted uppercase">{t("opportunities.importedPending")}</p>}
       </PageHeader>
 
       {/* The main actions: find a team, create one, or enter yours */}
@@ -183,10 +189,10 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
       />
 
       {placed && (
-        <Section stacked title="Schub teams that placed" count={placed.length}>
+        <Section stacked title={t("opportunities.placed")} count={placed.length}>
           {placed.length === 0 ? (
-            <EmptyState icon={Medal} action={!isGuest && <ButtonLink href={`/u/${userId}#awards`} variant="secondary" size="sm">Add your award</ButtonLink>}>
-              No results added yet.
+            <EmptyState icon={Medal} action={!isGuest && <ButtonLink href={`/u/${userId}#awards`} variant="secondary" size="sm">{t("opportunities.addAward")}</ButtonLink>}>
+              {t("opportunities.noResultsYet")}
             </EmptyState>
           ) : (
             <div className="flex flex-col">
@@ -196,22 +202,22 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
         </Section>
       )}
 
-      <Section stacked id="teams" title={over ? "Teams" : "Teams recruiting"} count={teams.length}>
+      <Section stacked id="teams" title={over ? t("opportunities.teams") : t("opportunities.teamsRecruiting")} count={teams.length}>
         <TeamList
           teams={teams}
           userId={userId}
           awarded={awarded}
           connections={connections}
           event={o.id}
-          emptyAction={!over && <ButtonLink href={isGuest ? `/login?next=${encodeURIComponent(`/teams/new?opportunity=${o.id}`)}` : `/teams/new?opportunity=${o.id}`} variant="secondary" size="sm">Post a team</ButtonLink>}
-          empty={over ? "No teams got further than saying they were going." : "No teams yet. Have one? Enter it above, or post one with the roles you need."}
+          emptyAction={!over && <ButtonLink href={isGuest ? `/login?next=${encodeURIComponent(`/teams/new?opportunity=${o.id}`)}` : `/teams/new?opportunity=${o.id}`} variant="secondary" size="sm">{t("opportunities.postTeam")}</ButtonLink>}
+          empty={over ? t("opportunities.noTeamsOver") : t("opportunities.noTeams")}
         />
       </Section>
 
-      <Section stacked id="looking" title="Looking for a team" count={others.length}>
+      <Section stacked id="looking" title={t("opportunities.lookingForTeam")} count={others.length}>
         {others.length === 0 ? (
-          <EmptyState icon={UserSearch} action={<ButtonLink href="/people" variant="secondary" size="sm">Browse people</ButtonLink>}>
-            {mine ? "Nobody else is looking yet. You're the first." : "Nobody is looking for a team here yet."}
+          <EmptyState icon={UserSearch} action={<ButtonLink href="/people" variant="secondary" size="sm">{t("opportunities.browsePeople")}</ButtonLink>}>
+            {mine ? t("opportunities.nobodyElse") : t("opportunities.nobody")}
           </EmptyState>
         ) : (
           <div className="flex flex-col">
@@ -226,16 +232,16 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
                 open={p.person.open_to_collaborate}
                 actions={
                   <>
-                    <span className="text-meta text-muted tabular-nums">{p.score}% match</span>
+                    <span className="text-meta text-muted tabular-nums">{t("opportunities.match", { score: p.score })}</span>
                     <ConnectButton profileId={p.user_id} status={statusWith[p.user_id]} isGuest={isGuest} size="sm" />
                   </>
                 }
               >
-                {connections.has(p.user_id) && <p className="text-meta font-medium text-accent">Your connection</p>}
+                {connections.has(p.user_id) && <p className="text-meta font-medium text-accent">{t("opportunities.yourConnection")}</p>}
                 {p.note && <p className="mt-1 max-w-form text-base leading-normal">&ldquo;{p.note}&rdquo;</p>}
                 {knownSkills(p.person.skills).length > 0 && (
                   <ChipList className="mt-1.5">
-                    {knownSkills(p.person.skills).slice(0, 4).map((s) => <Chip key={s}>{s}</Chip>)}
+                    {knownSkills(p.person.skills).slice(0, 4).map((s) => <Chip key={s}>{label(t, "skills", s)}</Chip>)}
                   </ChipList>
                 )}
               </PersonRow>
@@ -245,9 +251,9 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
       </Section>
 
       {o.description && (
-        <Section stacked title="About">
+        <Section stacked title={t("opportunities.about")}>
           <p className="max-w-dialog text-base leading-relaxed whitespace-pre-wrap">{o.description}</p>
-          <a href={o.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-accent hover:underline">Full details on the official page ↗</a>
+          <a href={o.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-accent hover:underline">{t("opportunities.fullDetails")}</a>
         </Section>
       )}
 
@@ -256,7 +262,7 @@ export function OpportunityView({ o, participants, me, statusWith, connections, 
         {canReport && <ReportLink kind="event" targetId={o.id} myReport={myReport} />}
         {canDelete && (
           <form action={deleteOpportunity.bind(null, o.id)}>
-            <SubmitButton variant="bare" className="hover:text-danger">Delete this listing</SubmitButton>
+            <SubmitButton variant="bare" className="hover:text-danger">{t("opportunities.delete")}</SubmitButton>
           </form>
         )}
       </footer>

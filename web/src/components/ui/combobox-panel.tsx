@@ -4,6 +4,7 @@ import { Icon } from "./icon";
 import { Check } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
 import { inputClass, inputHeight } from "./field";
+import { useTranslations } from "next-intl";
 
 // `hint` shows at the right of the option (a count); options with the same `group` sit together under its name
 export type ComboboxOption = { value: string; label: string; hint?: string; group?: string };
@@ -38,6 +39,7 @@ export function ComboboxPanel({ id, label, options, selected, active, query, sea
   onChoose?: (value: string) => void;
   onKeyDown?: (e: KeyboardEvent) => void;
 }) {
+  const t = useTranslations("common");
   const listId = `${id}-list`;
   const activeId = options[active] ? `${id}-option-${active}` : undefined;
 
@@ -67,14 +69,14 @@ export function ComboboxPanel({ id, label, options, selected, active, query, sea
             ref={searchRef}
             type="text"
             role="combobox"
-            aria-label={`Search ${label}`}
+            aria-label={t("searchFor", { label })}
             aria-expanded
             aria-controls={listId}
             aria-activedescendant={activeId}
             aria-autocomplete="list"
             autoComplete="off"
             spellCheck={false}
-            placeholder="Search"
+            placeholder={t("search")}
             value={query}
             readOnly={!onQuery}
             onChange={(e) => onQuery?.(e.target.value)}
@@ -86,7 +88,7 @@ export function ComboboxPanel({ id, label, options, selected, active, query, sea
         ref={listRef}
         id={listId}
         role="listbox"
-        aria-label={`${label} options`}
+        aria-label={t("optionsOf", { label })}
         aria-activedescendant={searchable ? undefined : activeId}
         tabIndex={-1}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1 outline-none"
@@ -102,7 +104,7 @@ export function ComboboxPanel({ id, label, options, selected, active, query, sea
           ),
         )}
       </div>
-      {options.length === 0 && <p role="status" className="px-4 pb-3 text-sm text-muted">No matches</p>}
+      {options.length === 0 && <p role="status" className="px-4 pb-3 text-sm text-muted">{t("noMatches")}</p>}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { IntlProvider } from "@/i18n/provider";
 import { IBM_Plex_Mono, Instrument_Sans, Noto_Sans, Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
 
@@ -18,16 +20,28 @@ const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "Schub",
-  description: "Find teammates and share ideas with other students.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("meta");
+  return { title: "Schub", description: t("description") };
+}
 
+// The page's language comes from the request (a cookie), so nothing above it can be prerendered
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${instrumentSans.variable} ${notoSans.variable} ${notoSansKr.variable} ${plexMono.variable} h-full antialiased`}>
+    <Suspense>
+      <Document>{children}</Document>
+    </Suspense>
+  );
+}
+
+async function Document({ children }: { children: ReactNode }) {
+  const locale = await getLocale();
+  return (
+    <html lang={locale} className={`${instrumentSans.variable} ${notoSans.variable} ${notoSansKr.variable} ${plexMono.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
-        <Suspense>{children}</Suspense>
+        <IntlProvider locale={locale} messages={await getMessages()} timeZone="UTC">
+          <Suspense>{children}</Suspense>
+        </IntlProvider>
       </body>
     </html>
   );

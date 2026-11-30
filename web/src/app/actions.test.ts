@@ -31,6 +31,11 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => db.supabase,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// Messages in English, as a request without a language would get them
+vi.mock("next-intl/server", async () => {
+  const { tEn } = await import("@/i18n/testing");
+  return { getTranslations: async (namespace?: string) => (key: string, values?: Record<string, number>) => tEn((namespace ? `${namespace}.${key}` : key) as Parameters<typeof tEn>[0], values) };
+});
 // Every link opens, without the network
 vi.mock("@/lib/link-check", async (original) => ({ ...(await original<typeof import("@/lib/link-check")>()), linkWorks: async () => true }));
 vi.mock("next/navigation", () => ({

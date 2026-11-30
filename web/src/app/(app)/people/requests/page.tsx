@@ -5,16 +5,20 @@ import { awardedIds } from "@/lib/awards";
 import { isShown } from "@/lib/connections";
 import { PersonRow } from "../person-row";
 import { AnswerButtons, SubmitButton, ButtonLink, EmptyState, Section } from "@/components/ui";
+import { getLocale, getTranslations } from "next-intl/server";
+import { intlLocale } from "@/i18n/locale";
 
 type Person = { name: string; headline: string; avatar_url: string; open_to_collaborate: boolean; hidden_at: string | null } | null;
 type Request = { id: string; sender_id: string; receiver_id: string; created_at: string; sender: Person; receiver: Person };
 
 export const instant = false;
 
-const sent = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const sent = (iso: string, locale: string) => new Date(iso).toLocaleDateString(intlLocale(locale), { month: "short", day: "numeric", timeZone: "UTC" });
 
 // Pending requests: the ones waiting on you, and the ones you sent. Accepting moves the person to Connections.
 export default async function RequestsPage() {
+  const t = await getTranslations("people");
+  const locale = await getLocale();
   const { supabase, userId } = await requireUser();
   const [{ data }, awarded] = await Promise.all([
     supabase
@@ -31,15 +35,15 @@ export default async function RequestsPage() {
 
   if (pending.length === 0) {
     return (
-      <EmptyState icon={UserPlus} action={<ButtonLink href="/people" variant="secondary" size="sm">Find people</ButtonLink>}>No pending requests.</EmptyState>
+      <EmptyState icon={UserPlus} action={<ButtonLink href="/people" variant="secondary" size="sm">{t("find")}</ButtonLink>}>{t("nonePending")}</EmptyState>
     );
   }
 
   return (
     <div>
-      <Section stacked title="Received" count={received.length}>
+      <Section stacked title={t("received")} count={received.length}>
         {received.length === 0 ? (
-          <EmptyState icon={Inbox} action={<ButtonLink href="/people/connections" variant="secondary" size="sm">See your connections</ButtonLink>}>Nothing waiting on you.</EmptyState>
+          <EmptyState icon={Inbox} action={<ButtonLink href="/people/connections" variant="secondary" size="sm">{t("seeConnections")}</ButtonLink>}>{t("nothingWaiting")}</EmptyState>
         ) : (
           received.map((c) => (
             <PersonRow
@@ -54,15 +58,15 @@ export default async function RequestsPage() {
                 <AnswerButtons accept={respond.bind(null, c.id, "accepted")} decline={respond.bind(null, c.id, "declined")} />
               }
             >
-              <p className="text-meta text-muted">Sent {sent(c.created_at)}</p>
+              <p className="text-meta text-muted">{t("sentOn", { date: sent(c.created_at, locale) })}</p>
             </PersonRow>
           ))
         )}
       </Section>
 
-      <Section stacked title="Sent" count={sentByMe.length}>
+      <Section stacked title={t("sent")} count={sentByMe.length}>
         {sentByMe.length === 0 ? (
-          <EmptyState icon={UserPlus} action={<ButtonLink href="/people" variant="secondary" size="sm">Find people</ButtonLink>}>No requests waiting on others.</EmptyState>
+          <EmptyState icon={UserPlus} action={<ButtonLink href="/people" variant="secondary" size="sm">{t("find")}</ButtonLink>}>{t("noneSent")}</EmptyState>
         ) : (
           sentByMe.map((c) => (
             <PersonRow
@@ -73,9 +77,9 @@ export default async function RequestsPage() {
               avatarUrl={c.receiver?.avatar_url ?? ""}
               open={c.receiver?.open_to_collaborate}
               awarded={awarded.has(c.receiver_id)}
-              actions={<form action={withdrawRequest.bind(null, c.id)}><SubmitButton variant="quiet" size="sm">Withdraw</SubmitButton></form>}
+              actions={<form action={withdrawRequest.bind(null, c.id)}><SubmitButton variant="quiet" size="sm">{t("withdraw")}</SubmitButton></form>}
             >
-              <p className="text-meta text-muted">Sent {sent(c.created_at)} · waiting for a reply</p>
+              <p className="text-meta text-muted">{t("sentWaiting", { date: sent(c.created_at, locale) })}</p>
             </PersonRow>
           ))
         )}

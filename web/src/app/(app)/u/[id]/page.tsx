@@ -10,6 +10,7 @@ import { isShown } from "@/lib/connections";
 import { ConnectButton } from "../../connect-button";
 import { ReportLink } from "../../report-link";
 import { ProfileView, type Connection, type ProfileData, type Suggestion } from "./profile-view";
+import { getTranslations } from "next-intl/server";
 
 type Opportunity = { id: string; title: string; starts_at: string | null; deadline: string | null } | null;
 type Person = { id: string; name: string; headline: string; avatar_url: string; skills: string[]; interests: string[]; open_to_collaborate: boolean; languages: string[] };
@@ -21,6 +22,7 @@ const suggestionPool = 50;
 export const instant = false;
 
 export default async function UserPage(props: PageProps<"/u/[id]">) {
+  const t = await getTranslations("profile");
   const { id } = await props.params;
   const { as } = await props.searchParams;
   const { supabase, userId, isGuest } = await requireUser();
@@ -89,7 +91,7 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
   const builtByTeam = new Map(sharedProjects.filter((s) => !s.hidden).map((s) => [s.project.team_id, s.project.title]));
 
   const teams = [
-    ...(owned.data ?? []).map((t) => ({ id: t.id as string, title: t.title as string, role: "Started it", built: builtByTeam.get(t.id as string) })),
+    ...(owned.data ?? []).map((team) => ({ id: team.id as string, title: team.title as string, role: t("startedIt"), built: builtByTeam.get(team.id as string) })),
     ...(joined.data ?? []).flatMap((a) => {
       const team = a.team as unknown as { id: string; title: string } | null;
       return team ? [{ id: team.id, title: team.title, role: a.role as string, built: builtByTeam.get(team.id) }] : [];

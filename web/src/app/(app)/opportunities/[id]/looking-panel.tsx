@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { findTeam, lookForTeam, stopLooking } from "@/app/actions";
 import { EditDialog } from "../../u/[id]/edit-dialog";
 import { ErrorText, FieldLabel, Input, SubmitButton, Button } from "@/components/ui";
+import { useTranslations } from "next-intl";
 
 const noteMax = 300;
 
 // "Find a team": says you're looking for a team for the event, then shows who's recruiting and who else is looking.
 // On the event's page that's a scroll down; from a list it opens the event's page there.
 export function FindTeamButton({ opportunityId, onPage }: { opportunityId: string; onPage: boolean }) {
+  const t = useTranslations("opportunities");
   const router = useRouter();
   const [error, setError] = useState("");
   const [saving, startSave] = useTransition();
@@ -27,7 +29,7 @@ export function FindTeamButton({ opportunityId, onPage }: { opportunityId: strin
 
   return (
     <span className="flex flex-col gap-1">
-      <Button type="button" onClick={onClick} size="sm" pending={saving}>Find a team</Button>
+      <Button type="button" onClick={onClick} size="sm" pending={saving}>{t("findTeam")}</Button>
       {error && <ErrorText as="span">{error}</ErrorText>}
     </span>
   );
@@ -35,23 +37,24 @@ export function FindTeamButton({ opportunityId, onPage }: { opportunityId: strin
 
 // Once you're looking for a team: your note, to edit, and a way to stop
 export function LookingNote({ opportunityId, note }: { opportunityId: string; note: string }) {
+  const t = useTranslations("opportunities");
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
       <p className="flex items-center gap-2 text-base font-semibold">
         <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-accent" />
-        You&apos;re looking for a team
+        {t("youLooking")}
       </p>
-      <EditDialog title="Edit your note" trigger="action" label="Edit note" cta="Edit note" done="Note saved" save={lookForTeam.bind(null, opportunityId)} tall>
+      <EditDialog title={t("editNoteTitle")} trigger="action" label={t("editNote")} cta={t("editNote")} done={t("noteSaved")} save={lookForTeam.bind(null, opportunityId)} tall>
         <div className="space-y-2 py-6">
-          <FieldLabel htmlFor="looking-note">What you&apos;d bring to a team</FieldLabel>
-          <Input id="looking-note" name="note" defaultValue={note} maxLength={noteMax} placeholder="Frontend dev, want to do the AI track" className="bg-background" />
-          <p className="text-meta text-muted">Up to {noteMax} characters. Shown to others looking and to teams.</p>
+          <FieldLabel htmlFor="looking-note">{t("bring")}</FieldLabel>
+          <Input id="looking-note" name="note" defaultValue={note} maxLength={noteMax} placeholder={t("notePlaceholder")} className="bg-background" />
+          <p className="text-meta text-muted">{t("noteHint", { max: noteMax })}</p>
         </div>
       </EditDialog>
       <form action={stopLooking.bind(null, opportunityId)}>
-        <SubmitButton variant="bare" className="text-sm text-ink2 hover:text-foreground">Leave</SubmitButton>
+        <SubmitButton variant="bare" className="text-sm text-ink2 hover:text-foreground">{t("leave")}</SubmitButton>
       </form>
-      <p className="basis-full text-sm text-ink2">{note ? <>&ldquo;{note}&rdquo;</> : "No note yet. Add one so teams know what you'd bring."}</p>
+      <p className="basis-full text-sm text-ink2">{note ? <>&ldquo;{note}&rdquo;</> : t("noNote")}</p>
     </div>
   );
 }

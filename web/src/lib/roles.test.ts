@@ -1,3 +1,4 @@
+import { tEn } from "@/i18n/testing";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { knownRoles, openSpotTitle, ROLE_NOTE_MAX, ROLES, rolesWithNotes } from "./roles";
@@ -41,11 +42,11 @@ describe("ROLES", () => {
 
 describe("openSpotTitle", () => {
   it("calls only developers developers, with the right article", () => {
-    expect(openSpotTitle("Backend")).toBe("Open spot: looking for a Backend developer");
-    expect(openSpotTitle("iOS")).toBe("Open spot: looking for an iOS developer");
-    expect(openSpotTitle("Designer")).toBe("Open spot: looking for a Designer");
-    expect(openSpotTitle("Marketing")).toBe("Open spot: looking for someone for Marketing");
+    expect(openSpotTitle("Backend", tEn)).toBe("Open spot: looking for a Backend developer");
+    expect(openSpotTitle("iOS", tEn)).toBe("Open spot: looking for an iOS developer");
+    expect(openSpotTitle("Designer", tEn)).toBe("Open spot: looking for a Designer");
+    expect(openSpotTitle("Marketing", tEn)).toBe("Open spot: looking for someone for Marketing");
     // Typed in by an older team
-    expect(openSpotTitle("iOS developer")).toBe("Open spot: looking for an iOS developer");
+    expect(openSpotTitle("iOS developer", tEn)).toBe("Open spot: looking for an iOS developer");
   });
 });
