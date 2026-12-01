@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { peopleHref, readPeopleQuery } from "./people-query";
+import { peopleHref, readPeopleQuery, tooManySkills } from "./people-query";
 
 describe("readPeopleQuery", () => {
   it("keeps only known skills and roles, and a whole page number of at least 1", () => {
@@ -27,5 +27,14 @@ describe("peopleHref", () => {
     const query = { skills: ["Go"], open: true, role: "Product / PM", lang: "English", mode: "Remote", page: 2 };
     const params = Object.fromEntries(new URL(peopleHref(query), "http://x").searchParams);
     expect(readPeopleQuery(params)).toEqual(query);
+  });
+});
+
+describe("the skills limit", () => {
+  it("keeps the first three, and tells an address with more apart", () => {
+    expect(readPeopleQuery({ skills: "React,Go,Rust,Swift" }).skills).toHaveLength(3);
+    expect(tooManySkills("React,Go,Rust,Swift")).toBe(true);
+    expect(tooManySkills("React,Go,Rust")).toBe(false);
+    expect(tooManySkills(null)).toBe(false);
   });
 });

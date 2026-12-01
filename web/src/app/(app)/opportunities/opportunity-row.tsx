@@ -50,7 +50,7 @@ export function OpportunityRow({ o, day, going, actions }: { o: OpportunityRowDa
         <span className="lg:hidden">{urgent && left}</span>
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <Link href={`/opportunities/${o.id}`} data-row-main className="text-base leading-snug font-semibold group-hover:text-accent after:absolute after:inset-0">{o.title}</Link>
+        <Link prefetch={false} href={`/opportunities/${o.id}`} data-row-main className="text-base leading-snug font-semibold group-hover:text-accent after:absolute after:inset-0">{o.title}</Link>
         {/* Phones: organizer, place and date on one line under the title */}
         <span className="text-meta text-ink2 lg:text-sm">
           <span className="lg:hidden">{[o.organizer, placeLabel(o, t, locale), languages, nextLabel(next, t, locale)].filter(Boolean).join(" · ")}</span>
@@ -68,7 +68,7 @@ export function OpportunityRow({ o, day, going, actions }: { o: OpportunityRowDa
       <span className="mt-0.5 flex flex-col items-start gap-0.5 text-meta lg:mt-0 lg:text-sm">
         <span>{t.rich("opportunities.looking", { n: looking, b: (c) => <span className="font-semibold">{c}</span>, s: (c) => <span className="text-ink2">{c}</span> })}</span>
         {going && (
-          <Link href={`/opportunities/${o.id}#${going.onTeam ? "teams" : "looking"}`} className="relative z-10 font-medium text-accent hover:underline">
+          <Link prefetch={false} href={`/opportunities/${o.id}#${going.onTeam ? "teams" : "looking"}`} className="relative z-10 font-medium text-accent hover:underline">
             {t("opportunities.going", { n: going.people.size })}
           </Link>
         )}

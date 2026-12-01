@@ -21,6 +21,7 @@ export function PeopleFilters({ query }: { query: PeopleQuery }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Link
+        rel="nofollow"
         // Turning it off clears the role too, since a role only counts for people who are open
         href={peopleHref({ ...query, open: !query.open, role: query.open ? "" : query.role, page: 1 })}
         aria-current={query.open ? "true" : undefined}

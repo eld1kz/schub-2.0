@@ -1,9 +1,16 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { tooManySkills } from "./app/(app)/people/people-query";
 
 const isAdminPath = (path: string) => path === "/admin" || path.startsWith("/admin/");
 
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
+  // More skills than the page offers (people-query.ts): only crawlers and old links ask. A few bytes instead of a
+  // page; a browser moves on to the unfiltered list.
+  if (request.nextUrl.pathname === "/people" && tooManySkills(request.nextUrl.searchParams.get("skills"))) {
+    return new NextResponse('<meta http-equiv="refresh" content="0;url=/people">', { status: 404, headers: { "Content-Type": "text/html", "X-Robots-Tag": "noindex, nofollow" } });
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -55,6 +62,10 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   return response;
 }
 
+// Static files and the share images need no session, so they skip the proxy. The images also must not: a refreshed
+// session's cookie on one would stop the CDN caching it. Named one by one, so no /admin address can slip past.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|apple-icon\\.png|icon-192\\.png|icon-512\\.png|manifest\\.webmanifest|robots\\.txt|teams/[^/]+/(?:og|story)\\.png).*)",
+  ],
 };

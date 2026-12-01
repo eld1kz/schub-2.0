@@ -6,15 +6,22 @@ const db = vi.hoisted(() => {
   // Database functions called, and what admin_access() answers (supabase/admin.sql)
   const rpcs: string[] = [];
   const access = { current: "none" };
+  // The rows a delete reports back
+  const deleted = { current: [] as { status: string }[] };
   const query = (table: string) => {
+    let removing = false;
     const q: Record<string, unknown> = {
+      delete: () => {
+        removing = true;
+        return q;
+      },
       update: (values: unknown) => {
         updates.push({ table, values });
         return q;
       },
       eq: () => q,
       select: () => q,
-      then: (resolve: (result: { data: null; error: null }) => void) => resolve({ data: null, error: null }),
+      then: (resolve: (result: { data: unknown; error: null }) => void) => resolve({ data: removing ? deleted.current : null, error: null }),
     };
     return q;
   };
@@ -22,7 +29,7 @@ const db = vi.hoisted(() => {
     rpcs.push(fn);
     return Promise.resolve({ data: fn === "admin_access" ? access.current : null, error: null });
   };
-  return { updates, rpcs, access, supabase: { from: query, rpc } };
+  return { updates, rpcs, access, deleted, supabase: { from: query, rpc } };
 });
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -48,12 +55,16 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 
+const purged = vi.hoisted(() => vi.fn());
+vi.mock("@vercel/functions", () => ({ dangerouslyDeleteByTag: purged }));
+
 const actions = await import("./actions");
 const { answerAwardTag, respond, respondToApplication } = actions;
 
 beforeEach(() => {
   db.updates.length = 0;
   db.rpcs.length = 0;
+  purged.mockClear();
 });
 
 describe("status arguments are whitelisted", () => {
@@ -137,5 +148,35 @@ describe("admin actions check the admin on the server (lib/admin.ts) before call
     expect(await actions.adminDismiss("r1", {}, none)).toMatchObject({ error: "Give a reason." });
     expect(await actions.rejectImport("e1", {}, none)).toMatchObject({ error: "Give a reason." });
     expect(db.rpcs.filter((fn) => fn !== "admin_access")).toEqual([]);
+  });
+});
+
+describe("share images are purged from the CDN", () => {
+  const form = () => {
+    const data = new FormData();
+    data.set("reason", "Spam");
+    return data;
+  };
+
+  it("when an admin hides or restores a team", async () => {
+    db.access.current = "admin";
+    await actions.adminHide("team", "t1", {}, form());
+    await actions.adminRestore("team", "t2", {}, form());
+    expect(purged.mock.calls).toEqual([[["team-images-t1"]], [["team-images-t2"]]]);
+  });
+
+  it("not when someone who isn't an admin tries", async () => {
+    db.access.current = "none";
+    await expect(actions.adminHide("team", "t1", {}, form())).rejects.toThrow();
+    expect(purged).not.toHaveBeenCalled();
+  });
+
+  it("when a member leaves, but not for a pending application", async () => {
+    db.deleted.current = [{ status: "pending" }];
+    await actions.withdrawApplication("t1");
+    expect(purged).not.toHaveBeenCalled();
+    db.deleted.current = [{ status: "accepted" }];
+    await actions.withdrawApplication("t1");
+    expect(purged).toHaveBeenCalledWith(["team-images-t1"]);
   });
 });

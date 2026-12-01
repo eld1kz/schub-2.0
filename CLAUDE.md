@@ -49,11 +49,21 @@ id (`requireUser` on the server, `(app)/sentry-user.tsx` in the browser); `scrub
 bodies, query strings, breadcrumbs and email addresses in messages. Source maps upload only where
 `SENTRY_AUTH_TOKEN` is set (with `SENTRY_ORG` and `SENTRY_PROJECT`).
 
+## Origin transfer
+Vercel limits it. Links repeated down a list (rows, slots, names, event buttons) set `prefetch={false}`: each
+prefetch is a request to the server. Filter links that combine are a crawler trap: `/people` takes three skills at
+most (`MAX_SKILLS`; the proxy turns longer addresses away) and its filter links are `nofollow`. The share images are CDN cached under a tag per team (`storyCacheHeaders` in `lib/story.ts`) and purged at
+once (`lib/team-image-cache.ts`) when a team or person is hidden or restored, a member leaves, or a team or account is
+deleted. A new action that takes someone or something off them must purge too; changes made in the SQL Editor
+don't. The messages ship in the app's scripts (`i18n/provider.tsx`): never pass them from the server.
+
 ## Web structure
 ```
 web/src/
-  proxy.ts                  refreshes the session; 404s /admin for non-admins (no-store, noindex); counts ?ref= visits
+  proxy.ts                  refreshes the session; 404s /admin for non-admins (no-store, noindex); counts ?ref= visits;
+                            its matcher skips static files and the share images
   app/
+    robots.ts               robots.txt: AI and SEO crawlers out, others kept off sign-in, members' pages and filtered lists
     manifest.ts             "Add to Home Screen": the name and public/icon-192.png, icon-512.png
     actions.ts              ALL server actions (every DB write goes through here)
     layout.tsx              root layout, fonts

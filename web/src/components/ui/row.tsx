@@ -18,11 +18,12 @@ export function RowMark() {
   );
 }
 
-// The whole row is the link; the links and buttons inside sit above it
+// The whole row is the link; the links and buttons inside sit above it. Not prefetched: a list has one per row, and each
+// prefetch is a request to the server (the same holds for the other links repeated down a list).
 function RowLink({ href }: { href: string }) {
   return (
     <>
-      <Link href={href} data-row-link aria-hidden tabIndex={-1} className="absolute inset-0 z-1" />
+      <Link prefetch={false} href={href} data-row-link aria-hidden tabIndex={-1} className="absolute inset-0 z-1" />
       <RowMark />
     </>
   );

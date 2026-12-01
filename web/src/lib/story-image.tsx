@@ -5,7 +5,7 @@ import { publicClient } from "@/lib/supabase/server";
 import { initials, photoUrl } from "@/lib/portfolio";
 import { currentEntry, entryColumns, openRoles, teamSlots, type Entry } from "@/lib/teams";
 import { hasEnded, today } from "@/lib/opportunities";
-import { clampLines, textWidth, firstName, fitSize, mayShowPhoto, qrPath, storyLang, type Lang, type StoryTheme } from "@/lib/story";
+import { clampLines, textWidth, firstName, fitSize, mayShowPhoto, qrPath, storyCacheHeaders, storyLang, type Lang, type StoryTheme } from "@/lib/story";
 import { LOCKUP_WIDTH, MARK_BARS, WORD, WORD_TRANSFORM } from "@/lib/logo";
 import { andMore, eventLine, headline, storyRole, storyWords } from "@/lib/story-text";
 
@@ -16,10 +16,6 @@ import { andMore, eventLine, headline, storyRole, storyWords } from "@/lib/story
 
 const SANS = "Instrument Sans, Noto Sans KR";
 const MONO = "Plex Mono, Noto Sans KR";
-
-// About an hour: "days left" changes daily. The share links carry a version (storyVersion), so a changed
-// title or roles gets a new address and never waits for this to run out.
-const cacheHeaders = { "Cache-Control": "public, max-age=3600, s-maxage=3600" };
 
 // Direction A tokens from globals.css; the accents are the oklch values in hex
 const palettes = {
@@ -163,6 +159,8 @@ function Qr({ url, size }: { url: string; size: number }) {
   return <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} alt="" width={size} height={size} style={{ borderRadius: 16 }} />;
 }
 
+const cacheHeaders = (s: StoryData, versioned: boolean) => storyCacheHeaders({ teamId: s.id, versioned, photos: s.members.some((m) => m.photo) });
+
 const allText = (s: StoryData) => [...Object.values(storyWords(s.lang)), andMore("", 0, s.lang), ...s.slots.map((x) => x.role), ...s.open.map((role) => storyRole(role, s.lang)), s.title, s.event.name, s.event.left ?? "", ...s.open, ...s.members.flatMap((m) => [m.name, m.initials])].join(" ");
 
 // A team's slots, as TeamSlots draws them: five to a row, at most two rows
@@ -198,7 +196,7 @@ function Seats({ s, c }: { s: StoryData; c: Palette }) {
 // Instagram puts its own buttons in the top and bottom 250px, so everything sits between them
 const STORY = { width: 1080, height: 1920, safe: 250, side: 88 };
 
-export async function storyImage(s: StoryData, theme: StoryTheme, joinUrl: string) {
+export async function storyImage(s: StoryData, theme: StoryTheme, joinUrl: string, versioned: boolean) {
   const c = palettes[theme];
   const width = STORY.width - STORY.side * 2;
   const { line } = headline(s.open, s.eventTitle, s.lang, s.ideaOpen);
@@ -227,12 +225,12 @@ export async function storyImage(s: StoryData, theme: StoryTheme, joinUrl: strin
         </div>
       </div>
     ),
-    { width: STORY.width, height: STORY.height, fonts: await fonts(allText(s)), headers: cacheHeaders },
+    { width: STORY.width, height: STORY.height, fonts: await fonts(allText(s)), headers: cacheHeaders(s, versioned) },
   );
 }
 
 // The link preview: the same look, sideways, without the QR code
-export async function previewImage(s: StoryData, theme: StoryTheme) {
+export async function previewImage(s: StoryData, theme: StoryTheme, versioned: boolean) {
   const c = palettes[theme];
   const width = 1200 - 64 * 2;
   const { line, list } = headline(s.open, s.eventTitle, s.lang, s.ideaOpen);
@@ -258,6 +256,6 @@ export async function previewImage(s: StoryData, theme: StoryTheme) {
         </div>
       </div>
     ),
-    { width: 1200, height: 630, fonts: await fonts(allText(s)), headers: cacheHeaders },
+    { width: 1200, height: 630, fonts: await fonts(allText(s)), headers: cacheHeaders(s, versioned) },
   );
 }

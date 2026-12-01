@@ -120,6 +120,22 @@ export type StoryTheme = "light" | "dark";
 
 export const storyPath = (teamId: string, theme: StoryTheme, version: string) => `/teams/${teamId}/story.png?theme=${theme}&v=${version}`;
 
+// The CDN tag on a team's share images, purged when they have to go at once (team-image-cache.ts)
+export const teamImageTag = (teamId: string) => `team-images-${teamId}`;
+
+// How the share images are cached. A browser asks again every time, so a purge takes effect at once. Vercel's CDN
+// keeps a versioned address (storyVersion), whose changes get a new one, up to 6 hours, and others for one, as with
+// a member's photo, which they can take back; never past midnight UTC, when "days left" changes.
+export function storyCacheHeaders({ teamId, versioned, photos }: { teamId: string; versioned: boolean; photos: boolean }, now = new Date()) {
+  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const cdn = Math.min(versioned && !photos ? 6 * 3600 : 3600, Math.ceil((midnight - now.getTime()) / 1000));
+  return {
+    "Cache-Control": "public, max-age=0, must-revalidate",
+    "Vercel-CDN-Cache-Control": `public, s-maxage=${cdn}`,
+    "Vercel-Cache-Tag": teamImageTag(teamId),
+  };
+}
+
 // A QR code as one SVG path in a size x size box (border included), for the images and the share dialog
 export function qrPath(text: string) {
   const { size, data } = encode(text, { ecc: "M", border: 2 });

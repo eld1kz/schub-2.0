@@ -65,7 +65,7 @@ export function TeamList({ teams, userId, awarded, applied, connections = new Se
                 {applied?.has(team.id) ? (
                   <span className="hidden h-9 shrink-0 items-center justify-center rounded-md border border-border px-4 text-sm font-semibold text-muted sm:inline-flex">{t("teams.applied")}</span>
                 ) : (
-                  <Link href={`/teams/${team.id}`} className={buttonClass({ variant: "secondary", size: "sm", showFrom: "sm" })}>
+                  <Link prefetch={false} href={`/teams/${team.id}`} className={buttonClass({ variant: "secondary", size: "sm", showFrom: "sm" })}>
                     {mine ? t("teams.manage") : open.length > 0 ? t("teams.askToJoin") : t("teams.view")}
                   </Link>
                 )}
@@ -76,7 +76,7 @@ export function TeamList({ teams, userId, awarded, applied, connections = new Se
             {!event && <MonoLabel as="p">
               {team.opportunity ? (
                 <>
-                  <Link href={`/opportunities/${team.opportunity.id}`} className="hover:text-accent">{team.opportunity.title}</Link>
+                  <Link prefetch={false} href={`/opportunities/${team.opportunity.id}`} className="hover:text-accent">{team.opportunity.title}</Link>
                   {days !== null && <span className={days <= SOON_DAYS ? "font-semibold text-accent" : ""}> · {t("dates.daysLeft", { n: days })}</span>}
                 </>
               ) : (
@@ -84,7 +84,7 @@ export function TeamList({ teams, userId, awarded, applied, connections = new Se
               )}
             </MonoLabel>}
             <h3 className="text-lg leading-snug font-semibold text-pretty">
-              <Link href={`/teams/${team.id}`} data-row-main className="hover:text-accent">{team.title}</Link>
+              <Link prefetch={false} href={`/teams/${team.id}`} data-row-main className="hover:text-accent">{team.title}</Link>
             </h3>
             {team.idea_status === "open" && <IdeaOpen areas={team.focus_areas} />}
             <div className="py-1">
@@ -113,7 +113,7 @@ export function TeamList({ teams, userId, awarded, applied, connections = new Se
                     {universities.length > 0 && ` · ${universitiesLabel(universities, t)}`}
                     {/* Phones have no button, so "Applied" goes here */}
                     {applied?.has(team.id) && <span className="sm:hidden"> {t("teams.appliedDot")}</span>}
-                    {toReview > 0 && <> · <Link href={`/teams/${team.id}#applications`} className="font-semibold text-accent hover:underline">{t("teams.toReview", { n: toReview })}</Link></>}
+                    {toReview > 0 && <> · <Link prefetch={false} href={`/teams/${team.id}#applications`} className="font-semibold text-accent hover:underline">{t("teams.toReview", { n: toReview })}</Link></>}
                   </>
                 )}
               </div>
