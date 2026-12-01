@@ -7,7 +7,7 @@ import { awardedIds } from "@/lib/awards";
 import { ConnectButton } from "../connect-button";
 import { PersonRow } from "./person-row";
 import { PeopleFilters } from "./people-filters";
-import { peopleHref, readPeopleQuery } from "./people-query";
+import { MAX_SKILLS, peopleHref, readPeopleQuery } from "./people-query";
 import { suitedModes, workStyleLine } from "@/lib/languages";
 import { Chip, ChipList, ButtonLink, EmptyState } from "@/components/ui";
 import { getTranslations } from "next-intl/server";
@@ -81,9 +81,15 @@ export default async function PeoplePage(props: PageProps<"/people">) {
       <nav aria-label={t("filterSkill")} className="flex flex-wrap items-center gap-1.5">
         {chips.map((s) => {
           const on = selected.includes(s);
+          // No more can be added: no link, so there's no further address to follow
+          if (!on && selected.length >= MAX_SKILLS) {
+            return <span key={s} className="rounded-sm border border-border px-2 py-1 text-sm text-muted">{label(root, "skills", s)}</span>;
+          }
           return (
             <Link
               key={s}
+              rel="nofollow"
+              prefetch={false}
               href={at({ skills: on ? selected.filter((x) => x !== s) : [...selected, s] })}
               aria-current={on ? "true" : undefined}
               className={`rounded-sm px-2 py-1 text-sm ${on ? "bg-foreground font-medium text-background" : "border border-line2 text-ink2 hover:border-muted hover:text-foreground"}`}
@@ -148,9 +154,9 @@ export default async function PeoplePage(props: PageProps<"/people">) {
 
       {pages > 1 && (
         <nav aria-label={t("pages")} className="flex items-center justify-between border-t border-border pt-4 text-sm">
-          {page > 1 ? <Link href={at({ page: page - 1 })} className="font-semibold text-accent hover:underline">{t("previous")}</Link> : <span />}
+          {page > 1 ? <Link rel="nofollow" href={at({ page: page - 1 })} className="font-semibold text-accent hover:underline">{t("previous")}</Link> : <span />}
           <span className="text-muted tabular-nums">{t("pageOf", { page, pages })}</span>
-          {page < pages ? <Link href={at({ page: page + 1 })} className="font-semibold text-accent hover:underline">{t("next")}</Link> : <span />}
+          {page < pages ? <Link rel="nofollow" href={at({ page: page + 1 })} className="font-semibold text-accent hover:underline">{t("next")}</Link> : <span />}
         </nav>
       )}
     </div>

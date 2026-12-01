@@ -65,3 +65,13 @@ test("the profile sidebar suggests a few open collaborators you aren't connected
     expect(names.join("\n")).not.toContain(name);
   }
 });
+
+test("at most three skills filter at once, and an address with more gets a few bytes, not a page", async ({ page, request }) => {
+  const res = await request.get("/people?skills=React,Go,Rust,Swift");
+  expect(res.status()).toBe(404);
+  expect((await res.body()).length).toBeLessThan(200);
+  await page.goto("/people?skills=React,Go,Rust");
+  const chips = page.getByRole("navigation", { name: "Filter by skill" });
+  // Only the three selected chips (and Clear) still lead somewhere
+  await expect(chips.getByRole("link")).toHaveCount(4);
+});

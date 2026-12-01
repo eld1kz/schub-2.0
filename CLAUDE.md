@@ -51,7 +51,8 @@ bodies, query strings, breadcrumbs and email addresses in messages. Source maps 
 
 ## Origin transfer
 Vercel limits it. Links repeated down a list (rows, slots, names, event buttons) set `prefetch={false}`: each
-prefetch is a request to the server. The share images are CDN cached (`storyCacheControl` in `lib/story.ts`).
+prefetch is a request to the server. Filter links that combine are a crawler trap: `/people` takes three skills at
+most (`MAX_SKILLS`; the proxy turns longer addresses away) and its filter links are `nofollow`. The share images are CDN cached (`storyCacheControl` in `lib/story.ts`).
 
 ## Web structure
 ```
