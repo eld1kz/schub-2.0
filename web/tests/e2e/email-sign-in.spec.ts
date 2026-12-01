@@ -40,9 +40,10 @@ test("a new email address gets a link, then onboarding", async ({ page }) => {
   await send(page, address);
   await page.goto(await signInLink(address, since));
   await expect(page).toHaveURL(/\/onboarding$/);
-  // No name comes with an email address, so onboarding asks for one
-  await expect(page.getByRole("heading", { name: "About you" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeVisible();
+  // No name comes with an email address, so the card has none until it's typed on the second step
+  await expect(page.getByRole("heading", { name: "What brings you here?" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("");
 });
 
 test("the email link brings a member back to the page they signed in from", async ({ page }) => {

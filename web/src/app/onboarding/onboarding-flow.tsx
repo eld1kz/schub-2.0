@@ -1,131 +1,200 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { completeOnboarding } from "@/app/actions";
-import { GOALS } from "@/lib/goals";
-import { LANGUAGES } from "@/lib/languages";
-import { SkillPicker } from "@/app/(app)/profile/skill-picker";
-import { CheckChip, Combobox, ErrorText, FieldLabel, Input, buttonClass, SubmitButton } from "@/components/ui";
+import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
-import { label } from "@/i18n/t";
+import { completeOnboarding, trackOnboarding } from "@/app/actions";
+import { Button, ErrorText, MonoLabel } from "@/components/ui";
+import { STARTER_SKILLS, type Intent } from "@/lib/onboarding";
+import { IntentStep } from "./intent-step";
+import { ProfileCard } from "./profile-card";
+import { SkillsStep } from "./skills-step";
+import { WhoStep } from "./who-step";
 
-const years = [2025, 2026, 2027, 2028, 2029, 2030];
-const yearOptions = years.map((y) => ({ value: String(y), label: String(y) }));
-// The first step asks for a name too when the account doesn't have one
-const steps = ["study", "build", "looking"] as const;
+const PHOTO_MAX = 4 * 1024 * 1024;
 
-type Props = { needsName: boolean; university: string; graduationYear: number; skills: string[]; goals: string[]; languages: string[]; error?: string };
+type Props = {
+  start: { intent: Intent | ""; name: string; avatarUrl: string; university: string; year: string; role: string; skills: string[] };
+  universities: string[];
+  years: number[];
+  // Skills from their GitHub repos, once GitHub answers; empty for everyone else
+  github: Promise<string[]>;
+};
 
-function FieldMessage({ text }: { text: string }) {
-  return text ? <ErrorText under>{text}</ErrorText> : null;
-}
-
-// One form across three screens: earlier steps are only hidden, so Finish submits everything at once
-export function OnboardingFlow({ needsName, university, graduationYear, skills, goals, languages, error }: Props) {
+// One form across three screens: the other steps are only hidden, so Finish submits everything at once
+export function OnboardingFlow({ start, universities, years, github }: Props) {
   const t = useTranslations("onboarding");
-  const root = useTranslations();
-  const [step, setStep] = useState(0);
-  // A step's own check, shown under the field it's about
-  const [problem, setProblem] = useState("");
-  const [year, setYear] = useState(years.includes(graduationYear) ? String(graduationYear) : "");
+  const errors = useTranslations("errors");
+  const [step, setStep] = useState(1);
+  const [intent, setIntent] = useState(start.intent);
+  const [name, setName] = useState(start.name);
+  const [preview, setPreview] = useState("");
+  const [university, setUniversity] = useState(start.university);
+  const [year, setYear] = useState(start.year);
+  const [role, setRole] = useState(start.role);
+  const [skills, setSkills] = useState(start.skills);
+  const [picking, setPicking] = useState(start.role !== "" || start.skills.length > 0);
+  // Suggestions rising into the picker
+  const [appear, setAppear] = useState<string[]>();
+  const [fromGithub, setFromGithub] = useState<string[]>([]);
+  const [problems, setProblems] = useState<{ name?: string; university?: string; photo?: string; skills?: string; save?: string }>({});
+  const [saving, startSave] = useTransition();
   const form = useRef<HTMLFormElement>(null);
-  const last = step === steps.length - 1;
-  const current = step === 0 && needsName ? ("about" as const) : steps[step];
-  const noName = t("noName");
+  // Picked for you (by a role or GitHub), so another role replaces them and keeps what you picked yourself
+  const suggested = useRef<string[]>([]);
+  const roleNow = useRef(start.role);
 
-  const next = () => {
-    const data = new FormData(form.current ?? undefined);
-    if (step === 0 && needsName && !String(data.get("name") ?? "").trim()) return setProblem(noName);
-    if (step === 0 && !String(data.get("university") ?? "").trim()) return setProblem(t("noUniversity"));
-    if (step === 1 && data.getAll("skills").length === 0) return setProblem(t("noSkill"));
-    setProblem("");
+  function suggest(list: string[], keep: string[]) {
+    const added = list.filter((s) => !keep.includes(s));
+    suggested.current = added;
+    setSkills([...added, ...keep]);
+    setAppear(added);
+  }
+
+  useEffect(() => {
+    let gone = false;
+    github.then((found) => {
+      if (gone || found.length === 0) return;
+      setFromGithub(found);
+      // A role picked before GitHub answered gets them added now
+      if (roleNow.current) {
+        setSkills((have) => {
+          const added = found.filter((s) => !have.includes(s));
+          suggested.current = [...suggested.current, ...added];
+          setAppear(added);
+          return [...have, ...added];
+        });
+      }
+    });
+    return () => {
+      gone = true;
+    };
+  }, [github]);
+
+  // Each step counts as reached once (the database ignores repeats), and takes the keyboard, so Enter works at once
+  useEffect(() => {
+    trackOnboarding(step, false);
+    const field = step === 2 ? [...(form.current?.querySelectorAll<HTMLInputElement>("#name, #university") ?? [])].find((i) => !i.value) : undefined;
+    (field ?? form.current)?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [step]);
+
+  function pickRole(next: string) {
+    roleNow.current = next;
+    setRole(next);
+    setPicking(true);
+    const mine = skills.filter((s) => !suggested.current.includes(s));
+    suggest([...new Set([...(STARTER_SKILLS[next] ?? []), ...fromGithub])], mine);
+    setProblems({});
+  }
+
+  function skipRole() {
+    setPicking(true);
+    suggest(fromGithub, skills);
+  }
+
+  function advance() {
+    trackOnboarding(step, true);
+    setProblems({});
     setStep(step + 1);
-  };
-  const back = () => {
-    setProblem("");
-    setStep(step - 1);
-  };
+  }
+
+  function next() {
+    if (step === 1) return advance();
+    if (step === 2) {
+      const missing = {
+        ...(name.trim() ? {} : { name: t("noName") }),
+        ...(university.trim() ? {} : { university: t("noUniversity") }),
+      };
+      return Object.keys(missing).length > 0 ? setProblems(missing) : advance();
+    }
+    if (skills.length === 0) {
+      setPicking(true);
+      return setProblems({ skills: t("noSkill") });
+    }
+    const data = new FormData(form.current ?? undefined);
+    const photo = data.get("photo");
+    if (photo instanceof File && photo.size > PHOTO_MAX) {
+      setStep(2);
+      return setProblems({ photo: errors("imageType") });
+    }
+    startSave(async () => {
+      // Success goes on to "You're in"
+      const result = await completeOnboarding(data);
+      if (result?.error) setProblems({ save: result.error });
+    });
+  }
+
+  // Enter continues. On a button it presses that button, unless it's already picked.
+  function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
+    if (e.key !== "Enter" || e.defaultPrevented || saving) return;
+    const on = e.target as HTMLElement;
+    if (on.closest("button:not([aria-pressed=true]), a, input[type=file]")) return;
+    e.preventDefault();
+    next();
+  }
 
   return (
     <form
       ref={form}
-      action={completeOnboarding}
-      // Enter moves to the next step instead of submitting early; the skill search handles its own Enter
-      onKeyDown={(e) => {
-        if (e.key !== "Enter" || last || e.defaultPrevented || !(e.target instanceof HTMLInputElement)) return;
+      tabIndex={-1}
+      noValidate
+      onSubmit={(e: FormEvent) => {
         e.preventDefault();
         next();
       }}
-      // Any click or typing clears the last step's message. Capture runs before Next's own check, so that can set it again.
-      onClickCapture={() => setProblem("")}
-      onInput={() => setProblem("")}
-      className="flex flex-col"
+      onKeyDown={onKeyDown}
+      className="grid items-start gap-6 outline-none lg:grid-cols-sidebar lg:gap-16"
     >
-      <div className="flex flex-col gap-3 pb-8">
-        <div className="flex gap-1.5" aria-hidden>
-          {steps.map((s, i) => <span key={s} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-line2"}`} />)}
+      {/* First on phones, on the side from lg up */}
+      <aside className="lg:sticky lg:top-6 lg:order-last">
+        <ProfileCard profile={{ name, photo: preview || start.avatarUrl, university, year, role, intent, skills }} />
+      </aside>
+
+      <div className="flex min-w-0 flex-col gap-8">
+        <div key={step} className="flex animate-enter flex-col gap-3">
+          <MonoLabel as="p" tone="muted">{t("step", { step, total: 3 })}</MonoLabel>
+          <h1 className="text-title font-semibold text-balance">{t(step === 1 ? "intentTitle" : step === 2 ? "whoTitle" : "doTitle")}</h1>
         </div>
-        <p className="font-mono text-xs font-medium tracking-wide text-muted">{t("step", { step: step + 1, total: steps.length })}</p>
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl sm:tracking-tighter">{t(`${current}Title`)}</h1>
-        <p className="text-base text-ink2">{t(`${current}Note`)}</p>
-      </div>
 
-      <div className={step === 0 ? "space-y-4" : "hidden"}>
-        {needsName && (
-          <div>
-            <FieldLabel htmlFor="name" required>{t("name")}</FieldLabel>
-            <Input id="name" name="name" maxLength={80} autoFocus autoComplete="name" placeholder={t("namePlaceholder")} />
-            {step === 0 && problem === noName && <FieldMessage text={problem} />}
-          </div>
-        )}
-        <div>
-          <FieldLabel htmlFor="university" required>{t("university")}</FieldLabel>
-          <Input id="university" name="university" defaultValue={university} maxLength={120} autoFocus={!needsName} placeholder={t("universityPlaceholder")} />
-          {step === 0 && problem !== noName && <FieldMessage text={problem} />}
+        <div className={step === 1 ? "animate-enter enter-delay-1" : "hidden"}>
+          <input type="hidden" name="intent" value={intent} />
+          <IntentStep
+            value={intent}
+            onPick={(picked) => {
+              setIntent(picked);
+              advance();
+            }}
+          />
         </div>
-        <div>
-          <FieldLabel htmlFor="graduation_year" optional>{t("gradYear")}</FieldLabel>
-          <Combobox id="graduation_year" label={t("gradYear")} labelled name="graduation_year" placeholder={t("selectYear")} value={year} onChange={setYear} options={yearOptions} required={false} />
+        <div className={step === 2 ? "animate-enter enter-delay-1" : "hidden"}>
+          <WhoStep name={name} onName={setName} avatarUrl={start.avatarUrl} onPhoto={setPreview} university={university} onUniversity={setUniversity} universities={universities} year={year} onYear={setYear} years={years} problems={problems} />
         </div>
-        <fieldset>
-          <FieldLabel as="legend" optional>{t("languages")}</FieldLabel>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {LANGUAGES.map((l) => (
-              <CheckChip key={l} name="languages" value={l} defaultChecked={languages.includes(l)}>{label(root, "languages", l)}</CheckChip>
-            ))}
-          </div>
-        </fieldset>
-      </div>
+        <div className={step === 3 ? "animate-enter enter-delay-1" : "hidden"}>
+          <SkillsStep role={role} onRole={pickRole} onSkipRole={skipRole} picking={picking} skills={skills} onSkills={setSkills} appear={appear} fromGithub={fromGithub.length > 0} onEnterEmpty={next} problem={problems.skills} />
+        </div>
 
-      <div className={step === 1 ? "[&_input[type=search]]:h-11 sm:[&_input[type=search]]:h-10" : "hidden"}>
-        <FieldLabel htmlFor="skills" required>{t("skills")}</FieldLabel>
-        <SkillPicker id="skills" defaultValue={skills} />
-        {step === 1 && <FieldMessage text={problem} />}
-      </div>
+        {problems.save && <ErrorText size="sm">{problems.save}</ErrorText>}
 
-      <fieldset className={step === 2 ? "flex flex-col gap-2" : "hidden"}>
-        <legend className="sr-only">{t("looking")}</legend>
-        {GOALS.map((g) => (
-          <label
-            key={g}
-            className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-line2 px-4 py-3 text-base transition-colors hover:border-muted has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
-          >
-            <input type="checkbox" name="goals" value={g} defaultChecked={goals.includes(g)} className="h-4.5 w-4.5 shrink-0 accent-accent" />
-            {label(root, "goals", g)}
-          </label>
-        ))}
-      </fieldset>
-
-      {error && <ErrorText size="sm" className="pt-4">{error}</ErrorText>}
-
-      {/* Phones: pinned to the bottom with a full-width main button */}
-      <div className="fixed inset-x-0 bottom-0 flex items-center gap-4 border-t border-border bg-background px-4 py-4 pb-safe-4 sm:static sm:mt-8 sm:px-0 sm:pb-0 sm:pt-4">
-        {step > 0 && <button type="button" onClick={back} className="text-base text-ink2 hover:text-foreground">{t("back")}</button>}
-        {last ? (
-          <SubmitButton size="touch" className="ml-auto flex-1 sm:flex-none">{t("finish")}</SubmitButton>
-        ) : (
-          <button type="button" onClick={next} className={`${buttonClass({ size: "touch" })} ml-auto flex-1 sm:flex-none`}>{t("next")}</button>
-        )}
+        {/* Phones: pinned to the bottom with a full-width main button */}
+        <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-4 border-t border-border bg-background px-4 py-4 pb-safe-4 sm:static sm:max-w-form sm:px-0 sm:pb-0">
+          {step > 1 && <Button type="button" variant="bare" onClick={() => setStep(step - 1)} className="text-base text-ink2 hover:text-foreground">{t("back")}</Button>}
+          {step === 1 && (
+            <Button
+              type="button"
+              variant="bare"
+              onClick={() => {
+                setIntent("");
+                advance();
+              }}
+              className="text-base text-ink2 hover:text-foreground"
+            >
+              {t("skip")}
+            </Button>
+          )}
+          {(step > 1 || intent) && (
+            <Button type="button" size="touch" onClick={next} pending={saving} className="ml-auto flex-1 sm:flex-none">{t(step === 3 ? "finish" : "next")}</Button>
+          )}
+        </div>
       </div>
     </form>
   );

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Pencil, Briefcase } from "lucide-react";
 import { Avatar, Button, ButtonLink, CheckRow, CheckChip, Chip, ChipList, CloseIcon, Combobox, ComboboxPanel, EmptyState, ErrorText, Field, FieldLabel, IconButton, Input, MonoLabel, PageHeader, PageSkeleton, Panel, Popover, Row, ScrollScene, Section, SectionTitle, Skeleton, Stage, StageHead, Switch, Tabs, Textarea, Timeline, TimelineEntry, ToastMessage, ToggleChip, type AvatarSize, type ButtonSize, type ButtonVariant, type ComboboxOption, Icon, RowKeys, Logo } from "@/components/ui";
+import { PickerDemo } from "./picker-demo";
 import { LanguageSwitch } from "../language-switch";
 import { ModalDemo } from "./modal-demo";
 import { SlotsDemo } from "./slots-demo";
@@ -280,6 +281,10 @@ export function Sheet({ scheme }: { scheme: "light" | "dark" }) {
             <MonoLabel tone="accent">1st place</MonoLabel>
           </div>
         </div>
+      </Section>
+
+      <Section title="Pickers">
+        <PickerDemo id={id("picker")} />
       </Section>
 
       <Section title="Avatars">

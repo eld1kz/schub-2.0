@@ -15,6 +15,7 @@ import { EXPERIENCE_DESCRIPTION_MAX, EXPERIENCE_TYPES, mediaPath, toLink } from 
 import { AWARD_DESCRIPTION_MAX, AWARD_TEAMMATES_MAX, PLACEMENTS } from "@/lib/awards";
 import { knownSkills } from "@/lib/skills";
 import { knownGoals } from "@/lib/goals";
+import { gradYears, isIntent } from "@/lib/onboarding";
 import { ROLES, knownRoles, rolesWithNotes } from "@/lib/roles";
 import { HOURS, knownLanguages, oneOf, WORK_MODES } from "@/lib/languages";
 import { IDEA_PITCH_MAX, IDEA_TITLE_MAX, knownFocusAreas } from "@/lib/ideas";
@@ -413,35 +414,47 @@ export async function saveContact(formData: FormData): Promise<SaveResult> {
   });
 }
 
-// The three onboarding steps, saved together
-export async function completeOnboarding(formData: FormData) {
+// The onboarding answers, saved together, then "You're in". Only name, university and one skill are required; an
+// optional answer that was skipped leaves what's already there.
+export async function completeOnboarding(formData: FormData): Promise<SaveResult> {
   const { supabase, userId } = await requireMember();
-  // Only asked for when the account has no name yet (email sign-ups); never overwrites one
-  const { data: me } = await supabase.from("profiles").select("name").eq("id", userId).single();
-  const needsName = !me?.name.trim();
   const name = field(formData, "name");
-  if (needsName && !name) redirect("/onboarding?error=addName");
-  if (name.length > 80) redirect("/onboarding?error=nameTooLong");
-  const university = String(formData.get("university") ?? "").trim();
+  if (!name) return { error: await say("addName") };
+  if (name.length > 80) return { error: await say("nameTooLong") };
+  const university = field(formData, "university").slice(0, 120);
   const skills = knownSkills(formData.getAll("skills"));
-  if (!university || skills.length === 0) redirect("/onboarding?error=needSchoolSkill");
+  if (!university || skills.length === 0) return { error: await say("needSchoolSkill") };
   const year = Number(formData.get("graduation_year"));
+  const intent = formData.get("intent");
+  const [role] = knownRoles([formData.get("role")]);
+  const photo = await uploadImage(supabase, userId, formData.get("photo"));
+  if (photo.error) return { error: photo.error };
+  const { data: before } = await supabase.from("profiles").select("avatar_url").eq("id", userId).single();
 
   const { error } = await supabase
     .from("profiles")
     .update({
-      ...(needsName ? { name } : {}),
+      name,
       university,
       skills,
-      goals: knownGoals(formData.getAll("goals")),
-      // Optional on the first step
-      languages: knownLanguages(formData.getAll("languages")),
-      ...(year >= 2025 && year <= 2030 ? { graduation_year: year } : {}),
+      ...(isIntent(intent) ? { intent } : {}),
+      // What they're open to: shown on their profile and People while "Open to a team" is on, as it is for new accounts
+      ...(role ? { wanted_roles: [role] } : {}),
+      ...(gradYears().includes(year) ? { graduation_year: year } : {}),
+      ...(photo.url ? { avatar_url: photo.url } : {}),
     })
     .eq("id", userId);
-  if (error) redirect("/onboarding?error=saveRetry");
+  if (photo.url) await removeImage(supabase, userId, error ? photo.url : before?.avatar_url);
+  if (error) return { error: await say("saveRetry") };
+  await supabase.rpc("onboarding_step", { which: 3, done: true });
   revalidatePath("/", "layout");
-  redirect("/people");
+  redirect("/onboarding/done");
+}
+
+// Counts who reaches and finishes each onboarding step, for the admin Overview (supabase/onboarding.sql)
+export async function trackOnboarding(step: number, done: boolean) {
+  const { supabase } = await requireMember();
+  await supabase.rpc("onboarding_step", { which: step, done: done === true });
 }
 
 // `id` is null for a new project

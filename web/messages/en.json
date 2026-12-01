@@ -348,7 +348,9 @@
       "skills": "Pick at least 3 skills",
       "interest": "Add an interest",
       "links": "Link your GitHub or LinkedIn",
-      "entry": "Add a project or experience"
+      "entry": "Add a project or experience",
+      "languages": "Add the languages you work in",
+      "hours": "Say how many hours a week you have"
     },
     "complete": "Profile complete",
     "percent": "{score}% complete",
@@ -421,7 +423,9 @@
     "newPhoto": "New photo",
     "changePhoto": "Change photo",
     "photoLabel": "Photo (JPG, PNG or WebP, up to 4 MB)",
-    "certified": "certified"
+    "certified": "certified",
+    "yourSkills": "Your skills",
+    "noneYet": "None yet: pick below."
   },
   "opportunities": {
     "countryOrOnline": "{country} or online",
@@ -1076,30 +1080,50 @@
     "delete": "Delete {noun, select, experience {experience} award {award} project {project} other {entry}}"
   },
   "onboarding": {
-    "aboutTitle": "About you",
-    "aboutNote": "Your name and where you study. You can change both later on your profile.",
-    "noName": "Add your name to continue.",
-    "studyTitle": "What do you study?",
-    "studyNote": "So people know where you are and which languages you work in. You can change it later on your profile.",
-    "buildTitle": "What can you build?",
-    "buildNote": "These decide who you get matched with. Pick at least one.",
-    "lookingTitle": "What are you looking for?",
-    "lookingNote": "Pick any that fit. Teams and people use this to find you.",
-    "noUniversity": "Add your university to continue.",
-    "noSkill": "Pick at least one skill to continue.",
-    "step": "STEP {step} OF {total}",
+    "intentTitle": "What brings you here?",
+    "whoTitle": "Who are you?",
+    "doTitle": "What do you do?",
+    "inTitle": "You're in.",
+    "intents": {
+      "find": {
+        "title": "Find a team",
+        "note": "Join people who are building something."
+      },
+      "build": {
+        "title": "Build a team",
+        "note": "Gather the people your idea needs."
+      },
+      "browse": {
+        "title": "Just looking around",
+        "note": "See events and who's here."
+      }
+    },
+    "step": "{step} / {total}",
     "name": "Name",
     "namePlaceholder": "Your full name",
+    "photoOptional": "Optional",
     "university": "University",
     "universityPlaceholder": "Korea University",
     "gradYear": "Graduation year",
-    "selectYear": "Select a year",
-    "languages": "Languages you work in",
-    "skills": "Your skills",
-    "looking": "What you're looking for",
+    "role": "Your role",
+    "skills": "Skills",
+    "fromGithub": "Includes languages from your public GitHub repositories.",
+    "noName": "Add your name to continue.",
+    "noUniversity": "Add your university to continue.",
+    "noSkill": "Pick at least one skill to continue.",
+    "yourCard": "Your card",
+    "yourName": "Your name",
+    "yourStudy": "University",
+    "classOf": "Class of {year}",
+    "teamsHeading": "Teams with an open seat",
+    "peopleHeading": "People who'd complete your team",
+    "eventsHeading": "Coming up",
+    "openSeat": "Open seat: {role}",
     "back": "Back",
+    "next": "Next",
     "finish": "Finish",
-    "next": "Next"
+    "skip": "Skip for now",
+    "continue": "Continue"
   },
   "feed": {
     "postTitle": "Post an update",
@@ -1293,7 +1317,15 @@
     "deletedPerson": "Deleted person",
     "feedbackMessage": "a feedback message",
     "deletedKind": "Deleted {kind}",
-    "history": "history"
+    "history": "history",
+    "onboarding": "Onboarding",
+    "startedFinished": "finished · {started} started",
+    "onboardingSteps": {
+      "1": "Goal",
+      "2": "About you",
+      "3": "Skills",
+      "4": "You're in"
+    }
   },
   "errors": {
     "emailUnavailable": "Email sign-in isn't available yet.",

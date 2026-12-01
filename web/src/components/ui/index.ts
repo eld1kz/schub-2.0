@@ -1,9 +1,11 @@
 // The design system's components (DESIGN.md). Pages build from these and the tokens in globals.css only.
 export { ActionButton, useOptimisticAction, type ActionResult } from "./action-button";
 export { AnswerButtons } from "./answer-buttons";
+export { Autocomplete } from "./autocomplete";
 export { Avatar, type AvatarRing, type AvatarSize } from "./avatar";
 export { Button, ButtonAnchor, ButtonLink, IconButton, buttonClass, type ButtonProps, type ButtonSize, type ButtonVariant } from "./button";
 export { CheckRow } from "./check-row";
+export { ChipPicker, type PickerOption } from "./chip-picker";
 export { CheckChip, Chip, ChipList, ToggleChip, toggleChipClass } from "./chip";
 export { Combobox, type ComboboxHandle } from "./combobox";
 export { ComboboxPanel, type ComboboxOption } from "./combobox-panel";

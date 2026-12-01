@@ -138,6 +138,7 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | `scene-*` | What moves inside a `ScrollScene`, and on which scroll step |
 | `motion-toast` | The toast |
 | `skeleton`, `animate-pop`, `animate-spin` | Loading blocks, counts, spinners |
+| `fade-y`, `chip-appear` | `ChipPicker`: soft ends on its list, suggestions rising in 30ms apart. Chips move with the View Transitions API |
 | `animate-enter`, `enter-delay-1`, `enter-delay-2` | Rising in as a page opens: the big header, then what follows it a beat later (`Panel enter`) |
 
 ## Components
@@ -179,6 +180,8 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 | `Switch` | An on/off setting posted as a checkbox, or saved at once with `onChange` |
 | `LanguageSwitch` | EN / RU, in the footers, on /login and in Settings. Pages use `app/language-switch.tsx`, which wires it to the saved choice |
 | `ErrorText` | An error. `under` right under a field, `size="sm"` for the whole form, `as="span"` in a row of buttons |
+| `ChipPicker` | Picking several from a long list (skills): picked ones on top, search, a scrolling list. Skills use `SkillPicker` (app/(app)/profile) |
+| `Autocomplete` | A text field with suggestions that takes anything else too (university). A fixed list is a `Combobox` |
 | `Chip`, `ChipList` | Skills. `sm` (mono, the default) under an entry; `md` with where the skill is used |
 | `ToggleChip` | A picked-or-not button: role pickers, filters |
 | `CheckChip` | The same as a checkbox, for forms that post the picked values |

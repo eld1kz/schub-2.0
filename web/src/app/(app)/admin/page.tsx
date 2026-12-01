@@ -4,6 +4,7 @@ import { AdminShell } from "./admin-shell";
 import { getTranslations } from "next-intl/server";
 import { useLocale, useTranslations } from "next-intl";
 import { intlLocale } from "@/i18n/locale";
+import type { Step } from "@/lib/onboarding";
 
 export const instant = false;
 
@@ -18,6 +19,7 @@ type Overview = {
   visits: { story: number; link: number };
   open_reports: number;
   suspended: number;
+  onboarding: { step: number; started: number; finished: number }[];
 };
 
 const shortDay = (day: string, locale: string) => new Date(day).toLocaleDateString(intlLocale(locale), { month: "short", day: "numeric", timeZone: "UTC" });
@@ -57,6 +59,18 @@ export default async function AdminOverviewPage() {
           </div>
         ))}
       </dl>
+      <section className="mt-12">
+        <SectionTitle title={t("onboarding")} />
+        <dl className="grid grid-cols-2 border-t border-line2 sm:grid-cols-4">
+          {o.onboarding.map((s) => (
+            <div key={s.step} className="flex flex-col gap-1 border-b border-border py-4 pr-4">
+              <dt className="text-sm text-ink2">{t(`onboardingSteps.${s.step as Step}`)}</dt>
+              <dd className="text-2xl font-semibold tabular-nums">{s.finished}</dd>
+              <dd className="text-meta text-muted">{t("startedFinished", { started: s.started })}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </AdminShell>
   );
 }

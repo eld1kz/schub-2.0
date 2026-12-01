@@ -138,7 +138,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos` → `feedback` → `locale` → `attachments`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos` → `feedback` → `locale` → `attachments` → `onboarding`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -146,7 +146,7 @@ Tables:
 - `profiles` — name, headline, university, graduation_year, bio, skills[], interests[],
   looking_for[], goals[], open_to_collaborate (the "Open to a team" switch: a green ring on avatars),
   wanted_roles[] (from `lib/roles.ts`), languages[], hours_per_week, work_mode, city (`lib/languages.ts`),
-  avatar_url, share_photo ("Allow my photo in share images", off by default), github, linkedin, website, telegram, email, locale (interface language, not selectable), hidden_at (set only by an admin; row level security
+  intent (find / build / browse, onboarding's "What brings you here?"), avatar_url, share_photo ("Allow my photo in share images", off by default), github, linkedin, website, telegram, email, locale (interface language, not selectable), hidden_at (set only by an admin; row level security
   shows a hidden profile, and everything of theirs, only to them and admins; their accepted memberships stay
   readable, so the slot shows as taken with nobody in it; `moderation.sql`)
 - `experiences` — role, company, type, location, remote, start/end (1st of the month), description, skills[]
@@ -161,6 +161,8 @@ Tables:
   needs_review (Luma, and anything without dates: only admins see it until approved), reviewed_at (set by an
   admin's approve, edit or reject in /admin, through `admin_review_import` and `admin_edit_event` in `admin.sql`; the
   importer then leaves the row alone). People can't add rows with any of these.
+- `onboarding_steps` (`onboarding.sql`) — when each person first reached and finished each onboarding step (1-3,
+  4 is "You're in"); written only by `onboarding_step()`, read only as counts in `admin_overview()`
 - `link_fetches` — one row per "Fill from link" page read, 20 an hour per member; no one reads it
 - `opportunity_participants` — people looking for a team for an opportunity
 - `reports` — target_type (person / team / event), target_id, reporter_id, reason (lists in `lib/reports.ts`), note,
@@ -281,7 +283,9 @@ Privacy details that are easy to break:
   `/auth/callback` sets the `last_sign_in_method` cookie (the method name only, 1 year, kept on sign-out,
   which lands on `/login`);
   the sign-in buttons put that method first with a "Last used" label.
-  After the first sign-in with any method, `/onboarding` collects the basics.
+  After the first sign-in with any method, `/onboarding` asks for the goal, name / photo / university / year, and a
+  role with its skills (only name, university and one skill are required), then `/onboarding/done` shows the card and
+  three matches. Everything else is asked by the completion box on your own profile (`profile/completion.tsx`).
 - Members delete their own account from /settings: `deleteAccount` removes their files from Storage, then
   calls `delete_my_account()` (`delete-account.sql`), which hands owned teams to the member accepted earliest
   and deletes the auth user; the rest cascades. The last admin can't. Hidden and suspended people can. Reports and the admin

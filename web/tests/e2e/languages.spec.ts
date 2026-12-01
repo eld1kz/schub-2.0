@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { id, service, signInAs, signUpNew } from "./auth";
+import { id, service, signInAs } from "./auth";
 import { pick } from "./combobox";
 
 // Seeded work styles: 07 Russian and English, in person; 08 Russian, remote; 15 English and Uzbek, remote.
@@ -25,22 +25,6 @@ test("languages, hours, work mode and city are edited in the intro and shown in 
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator("main header").getByText("Korean, English · 5-10 h/week · Remote · Incheon")).toBeVisible();
-});
-
-test("onboarding asks for the languages you work in, optionally", async ({ context, page }) => {
-  const userId = await signUpNew(context, "Polyglot Testcase");
-  await page.goto("/onboarding");
-  await page.getByLabel("University").fill("KAIST");
-  await page.getByText("Mongolian", { exact: true }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByPlaceholder("Search skills").fill("Go");
-  await page.getByRole("button", { name: "Go", exact: true }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("button", { name: "Finish" }).click();
-  await expect(page).toHaveURL(/\/people$/);
-  const { data } = await service().from("profiles").select("languages").eq("id", userId).single();
-  expect(data?.languages).toEqual(["Mongolian"]);
-  await service().auth.admin.deleteUser(userId);
 });
 
 test("Discover filters by language and work mode; Either counts for both", async ({ context, page }) => {
