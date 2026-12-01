@@ -24,7 +24,8 @@ function Header({ counts = {}, profileHref = "/profile", account, feedback }: { 
       <header className="border-b border-border">
         <div className="mx-auto flex h-15 max-w-wide items-center gap-4 px-4 sm:gap-12 sm:px-12">
           <span className="flex items-center gap-2">
-            <Link href="/opportunities">
+            {/* "/" is the landing page for visitors and sends members on to People (app/page.tsx) */}
+            <Link href="/">
               <Logo />
             </Link>
             <MonoLabel tone="muted">{t("common.beta")}</MonoLabel>
