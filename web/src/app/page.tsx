@@ -19,7 +19,7 @@ import { EmptyState, buttonClass } from "@/components/ui";
 import { getLocale, getTranslations } from "next-intl/server";
 import { useLocale, useTranslations } from "next-intl";
 
-// Signed-out visitors get the landing page; members go straight to opportunities
+// Signed-out visitors get the landing page; members go straight to people
 export const instant = false;
 
 // Short answers that hold for everyone: contact details follow contact_for (team-contact.sql), awards follow awards.sql
@@ -31,7 +31,7 @@ export default async function Home(props: PageProps<"/">) {
   const t = await getTranslations();
   const locale = await getLocale();
   const [{ supabase, userId, isGuest }, params] = await Promise.all([requireUser(), props.searchParams]);
-  if (!isGuest) redirect("/opportunities");
+  if (!isGuest) redirect("/people");
   const day = today();
 
   const [opportunities, teams, awarded, profiles] = await Promise.all([

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { signUpNew } from "./auth";
 import { pick } from "./combobox";
 
-test("a new user goes through onboarding and lands on opportunities", async ({ context, page }) => {
+test("a new user goes through onboarding and lands on people", async ({ context, page }) => {
   const userId = await signUpNew(context, "Newbie Testcase");
   await page.goto("/onboarding");
 
@@ -27,7 +27,7 @@ test("a new user goes through onboarding and lands on opportunities", async ({ c
   await expect(page.getByRole("heading", { name: "What are you looking for?" })).toBeVisible();
   await page.getByLabel("Hackathon team").check();
   await page.getByRole("button", { name: "Finish" }).click();
-  await expect(page).toHaveURL(/\/opportunities$/);
+  await expect(page).toHaveURL(/\/people$/);
 
   await page.goto(`/u/${userId}`);
   await expect(page.getByText("KAIST").first()).toBeVisible();
@@ -51,7 +51,7 @@ test("a new user without a name adds one in onboarding", async ({ context, page 
   await page.getByRole("button", { name: "Rust", exact: true }).click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Finish" }).click();
-  await expect(page).toHaveURL(/\/opportunities$/);
+  await expect(page).toHaveURL(/\/people$/);
 
   await page.goto(`/u/${userId}`);
   await expect(page.getByRole("heading", { name: "Nameless Testcase", level: 1 })).toBeVisible();

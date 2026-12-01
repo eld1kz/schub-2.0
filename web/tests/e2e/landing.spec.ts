@@ -90,7 +90,7 @@ test("phones never scroll sideways", async ({ page }) => {
 test("members skip the landing page", async ({ context, page }) => {
   await signInAs(context, 1);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/opportunities$/);
+  await expect(page).toHaveURL(/\/people$/);
 });
 
 test("signing out goes to /login with the method used last marked", async ({ context, page }) => {

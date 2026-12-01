@@ -57,7 +57,7 @@ web/src/
     actions.ts              ALL server actions (every DB write goes through here)
     layout.tsx              root layout, fonts
     globals.css             design tokens (DESIGN.md): colors (light-dark), type, spacing, radii, widths, named layouts
-    page.tsx                landing page for signed-out visitors; members go to /opportunities
+    page.tsx                landing page for signed-out visitors; members go to /people
     landing-hero.tsx, landing-story.tsx  its top; the four pinned scroll scenes (ui/ScrollScene), principles and
                             founder note; samples are inert and marked data-sample
     feedback.tsx            the "Feedback" button and modal (top bar; account menu on phones for members)
