@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampLines, firstName, fitSize, mayShowPhoto, qrPath, storyCacheControl, storyLang, storyVersion, withArticle, wrap } from "./story";
+import { clampLines, firstName, fitSize, mayShowPhoto, qrPath, storyCacheHeaders, storyLang, storyVersion, withArticle, wrap } from "./story";
 import { eventLine, headline, previewDescription } from "./story-text";
 
 describe("withArticle", () => {
@@ -177,14 +177,18 @@ it("qrPath draws a square code with a border", () => {
   expect(d).toMatch(/^M\d+ \d+h1v1h-1z/);
 });
 
-describe("storyCacheControl", () => {
+describe("storyCacheHeaders", () => {
   const noon = new Date("2026-12-01T12:00:00Z");
+  const cdn = (versioned: boolean, photos: boolean, now = noon) => storyCacheHeaders({ teamId: "t1", versioned, photos }, now)["Vercel-CDN-Cache-Control"];
+  it("tags the image with its team and has browsers ask again, so a purge takes effect at once", () => {
+    expect(storyCacheHeaders({ teamId: "t1", versioned: true, photos: false }, noon)).toMatchObject({ "Cache-Control": "public, max-age=0, must-revalidate", "Vercel-Cache-Tag": "team-images-t1" });
+  });
   it("keeps a versioned image on the CDN for 6 hours, and others for one", () => {
-    expect(storyCacheControl({ versioned: true, photos: false }, noon)).toBe("public, max-age=3600, s-maxage=21600");
-    expect(storyCacheControl({ versioned: false, photos: false }, noon)).toBe("public, max-age=3600, s-maxage=3600");
-    expect(storyCacheControl({ versioned: true, photos: true }, noon)).toBe("public, max-age=3600, s-maxage=3600");
+    expect(cdn(true, false)).toBe("public, s-maxage=21600");
+    expect(cdn(false, false)).toBe("public, s-maxage=3600");
+    expect(cdn(true, true)).toBe("public, s-maxage=3600");
   });
   it("never keeps one past midnight UTC, when days left changes", () => {
-    expect(storyCacheControl({ versioned: true, photos: false }, new Date("2026-12-01T23:50:00Z"))).toBe("public, max-age=600, s-maxage=600");
+    expect(cdn(true, false, new Date("2026-12-01T23:50:00Z"))).toBe("public, s-maxage=600");
   });
 });

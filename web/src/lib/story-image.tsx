@@ -5,7 +5,7 @@ import { publicClient } from "@/lib/supabase/server";
 import { initials, photoUrl } from "@/lib/portfolio";
 import { currentEntry, entryColumns, openRoles, teamSlots, type Entry } from "@/lib/teams";
 import { hasEnded, today } from "@/lib/opportunities";
-import { clampLines, textWidth, firstName, fitSize, mayShowPhoto, qrPath, storyCacheControl, storyLang, type Lang, type StoryTheme } from "@/lib/story";
+import { clampLines, textWidth, firstName, fitSize, mayShowPhoto, qrPath, storyCacheHeaders, storyLang, type Lang, type StoryTheme } from "@/lib/story";
 import { LOCKUP_WIDTH, MARK_BARS, WORD, WORD_TRANSFORM } from "@/lib/logo";
 import { andMore, eventLine, headline, storyRole, storyWords } from "@/lib/story-text";
 
@@ -159,7 +159,7 @@ function Qr({ url, size }: { url: string; size: number }) {
   return <img src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} alt="" width={size} height={size} style={{ borderRadius: 16 }} />;
 }
 
-const cacheHeaders = (s: StoryData, versioned: boolean) => ({ "Cache-Control": storyCacheControl({ versioned, photos: s.members.some((m) => m.photo) }) });
+const cacheHeaders = (s: StoryData, versioned: boolean) => storyCacheHeaders({ teamId: s.id, versioned, photos: s.members.some((m) => m.photo) });
 
 const allText = (s: StoryData) => [...Object.values(storyWords(s.lang)), andMore("", 0, s.lang), ...s.slots.map((x) => x.role), ...s.open.map((role) => storyRole(role, s.lang)), s.title, s.event.name, s.event.left ?? "", ...s.open, ...s.members.flatMap((m) => [m.name, m.initials])].join(" ");
 

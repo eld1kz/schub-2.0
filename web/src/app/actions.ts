@@ -31,6 +31,7 @@ import type { Messages } from "next-intl";
 import { dbError } from "@/lib/db-errors";
 import { ATTACHMENT_TITLE_MAX, FILE_MAX, FILE_TYPES, STORED_MAX, VISIBILITIES, fileType, isAttachmentTarget, type FileType } from "@/lib/attachments";
 import { createHash, randomUUID } from "node:crypto";
+import { purgeTeamImages, teamsShowing } from "@/lib/team-image-cache";
 
 // What a form shows when an action refuses, in the reader's language
 const say = async (key: keyof Messages["errors"], values?: Record<string, number>) => (await getTranslations("errors"))(key, values);
@@ -219,9 +220,12 @@ export async function deleteAccount(_prev: DeleteAccountState, formData: FormDat
     }
   }
 
+  // Their name is on these teams' share images; asked before the rows go
+  const shownOn = await teamsShowing(supabase, userId);
   const { error } = await supabase.rpc("delete_my_account");
   // The function's own refusals are written for people; anything else isn't
   if (error) return error.code === "P0001" ? { error: await fromDb(error.message) } : fail("delete_my_account", error);
+  await purgeTeamImages(shownOn);
 
   // Other people's files on teams that went with the account
   await removeTrashedFiles(supabase);
@@ -1150,7 +1154,7 @@ export async function deleteTeam(id: string) {
   // What the team built goes with it, and so does its image
   const { data: project } = await supabase.from("team_projects").select("image_url").eq("team_id", id).maybeSingle();
   const { data: deleted } = await supabase.from("teams").delete().eq("id", id).select("id");
-  if (deleted?.length) await removeImage(supabase, userId, project?.image_url);
+  if (deleted?.length) await Promise.all([removeImage(supabase, userId, project?.image_url), purgeTeamImages([id])]);
   await removeTrashedFiles(supabase);
   revalidatePath("/", "layout");
   redirect("/teams");
@@ -1186,7 +1190,9 @@ export async function applyToTeam(teamId: string, formData: FormData): Promise<S
 
 export async function withdrawApplication(teamId: string) {
   const { supabase, userId } = await requireMember();
-  await supabase.from("team_applications").delete().eq("team_id", teamId).eq("user_id", userId);
+  const { data: gone } = await supabase.from("team_applications").delete().eq("team_id", teamId).eq("user_id", userId).select("status");
+  // A member who leaves comes off the share images; a pending application was never on them
+  if (gone?.some((a) => a.status === "accepted")) await purgeTeamImages([teamId]);
   revalidatePath("/", "layout");
 }
 
@@ -1382,12 +1388,20 @@ async function reasonOf(formData: FormData, required: boolean): Promise<SaveResu
   return { reason };
 }
 
+// Hiding or restoring a team or a person changes team share images, so the cached ones go at once
+async function changeVisibility(fn: "admin_hide" | "admin_restore", kind: ReportKind, targetId: string, reason: string) {
+  const result = await adminCall(fn, { kind, target: targetId, reason });
+  if (result.error || kind === "event") return result;
+  await purgeTeamImages(kind === "team" ? [targetId] : await teamsShowing(await createClient(), targetId));
+  return result;
+}
+
 export async function adminHide(kind: ReportKind, targetId: string, _prev: SaveResult, formData: FormData): Promise<SaveResult> {
   await requireAdmin();
   const { reason, error, field } = await reasonOf(formData, true);
   if (error) return { error, field };
   if (!isReportKind(kind)) return { error: await say("unknownKind") };
-  return adminCall("admin_hide", { kind, target: targetId, reason });
+  return changeVisibility("admin_hide", kind, targetId, reason);
 }
 
 export async function adminRestore(kind: ReportKind, targetId: string, _prev: SaveResult, formData: FormData): Promise<SaveResult> {
@@ -1395,7 +1409,7 @@ export async function adminRestore(kind: ReportKind, targetId: string, _prev: Sa
   const { reason, error, field } = await reasonOf(formData, false);
   if (error) return { error, field };
   if (!isReportKind(kind)) return { error: await say("unknownKind") };
-  return adminCall("admin_restore", { kind, target: targetId, reason });
+  return changeVisibility("admin_restore", kind, targetId, reason);
 }
 
 // `reportId`: the report this answers; the open reports about its target close too (a team's, when its owner is suspended)

@@ -52,7 +52,10 @@ bodies, query strings, breadcrumbs and email addresses in messages. Source maps 
 ## Origin transfer
 Vercel limits it. Links repeated down a list (rows, slots, names, event buttons) set `prefetch={false}`: each
 prefetch is a request to the server. Filter links that combine are a crawler trap: `/people` takes three skills at
-most (`MAX_SKILLS`; the proxy turns longer addresses away) and its filter links are `nofollow`. The share images are CDN cached (`storyCacheControl` in `lib/story.ts`).
+most (`MAX_SKILLS`; the proxy turns longer addresses away) and its filter links are `nofollow`. The share images are CDN cached under a tag per team (`storyCacheHeaders` in `lib/story.ts`) and purged at
+once (`lib/team-image-cache.ts`) when a team or person is hidden or restored, a member leaves, or a team or account is
+deleted. A new action that takes someone or something off them must purge too; changes made in the SQL Editor
+don't. The browser loads the messages as a script (`i18n/provider.tsx`): never pass them from the server.
 
 ## Web structure
 ```
