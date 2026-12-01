@@ -438,7 +438,7 @@ export async function completeOnboarding(formData: FormData): Promise<SaveResult
       university,
       skills,
       ...(isIntent(intent) ? { intent } : {}),
-      // What they're open to; it only shows once they switch on "Open to a team"
+      // What they're open to: shown on their profile and People while "Open to a team" is on, as it is for new accounts
       ...(role ? { wanted_roles: [role] } : {}),
       ...(gradYears().includes(year) ? { graduation_year: year } : {}),
       ...(photo.url ? { avatar_url: photo.url } : {}),

@@ -33,8 +33,8 @@ test("a new user goes through onboarding and sees matches for their goal", async
 
   await expect(page).toHaveURL(/\/onboarding\/done$/);
   await expect(page.getByRole("heading", { name: "You're in." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Teams with a seat for you" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Apply for this role" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Teams with an open seat" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Apply for this role" })).toHaveCount(3);
   await page.getByRole("link", { name: "Skip for now" }).click();
   await expect(page).toHaveURL(/\/people$/);
 

@@ -1115,7 +1115,7 @@
     "yourName": "Your name",
     "yourStudy": "University",
     "classOf": "Class of {year}",
-    "teamsHeading": "Teams with a seat for you",
+    "teamsHeading": "Teams with an open seat",
     "peopleHeading": "People who'd complete your team",
     "eventsHeading": "Coming up",
     "openSeat": "Open seat: {role}",

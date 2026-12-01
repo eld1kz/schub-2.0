@@ -8,7 +8,7 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 type Me = { skills: string[]; interests: string[]; languages: string[]; open_to_collaborate: boolean };
 const SHOWN = 3;
 
-// Teams with an open seat for your role; without a role, or with none for it, teams with any open seat
+// Teams with an open seat for your role first, topped up with teams that have any open seat
 export async function teamMatches(supabase: Client, userId: string, role: string) {
   const day = today();
   const { data } = await supabase.from("teams").select(teamSummaryColumns).neq("owner_id", userId).is("hidden_at", null).order("created_at", { ascending: false }).limit(60);
@@ -19,8 +19,7 @@ export async function teamMatches(supabase: Client, userId: string, role: string
       const open = recruitingRoles(team, day);
       return open.length > 0 ? [{ team, role: open.includes(role) ? role : open[0], fits: open.includes(role), seats: openRoles(team).length }] : [];
     });
-  const fitting = teams.filter((t) => t.fits);
-  return (fitting.length > 0 ? fitting : teams).slice(0, SHOWN);
+  return teams.sort((a, b) => Number(b.fits) - Number(a.fits)).slice(0, SHOWN);
 }
 
 // People who'd complete your team: the best matches (lib/match.ts) you haven't connected with

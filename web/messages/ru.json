@@ -1115,7 +1115,7 @@
     "yourName": "Твоё имя",
     "yourStudy": "Университет",
     "classOf": "Выпуск {year}",
-    "teamsHeading": "Команды, где есть место для тебя",
+    "teamsHeading": "Команды со свободным местом",
     "peopleHeading": "Кто дополнит твою команду",
     "eventsHeading": "Скоро",
     "openSeat": "Свободное место: {role}",
