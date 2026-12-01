@@ -372,6 +372,45 @@ body {
   }
 }
 
+/* A scrolling list whose ends fade out, so it doesn't look cut off (ui/ChipPicker) */
+@utility fade-y {
+  mask-image: linear-gradient(transparent, black 1rem, black calc(100% - 1rem), transparent);
+}
+
+/* Suggested chips rising in one after another; `--i` is each one's turn */
+@utility chip-appear {
+  animation: enter 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+
+/* ui/ChipPicker's view transitions, the only ones in the app: named chips glide to their new place, and ones leaving
+   or arriving fade. The rest of the page changes at once, and stays tappable meanwhile. The picker doesn't start one
+   under reduced motion. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(*.chip) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(*.chip),
+::view-transition-new(*.chip) {
+  animation-duration: 180ms;
+}
+/* The tapped one swells a little on the way, as it takes the accent */
+::view-transition-image-pair(*.chip-moved) {
+  animation: chip-bump 240ms ease-out;
+}
+@keyframes chip-bump {
+  50% { scale: 1.12; }
+}
+
 /* The landing hero: the Russian and Korean lines take turns, and the side cards drift */
 @media (prefers-reduced-motion: no-preference) {
   .hero-cycle {

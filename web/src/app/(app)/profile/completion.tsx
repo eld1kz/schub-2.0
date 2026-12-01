@@ -10,6 +10,8 @@ type Fields = {
   bio: string;
   skills: string[];
   interests: string[];
+  languages: string[];
+  hours_per_week: string;
   github: string;
   linkedin: string;
   // Projects and experience entries on the profile
@@ -23,10 +25,12 @@ function checks(p: Fields) {
     { points: 10, done: p.name.trim() !== "", hint: "name" },
     { points: 10, done: p.headline.trim() !== "", hint: "headline" },
     { points: 10, done: p.university.trim() !== "", hint: "university" },
-    { points: 15, done: p.bio.trim().length >= 20, hint: "bio" },
+    { points: 10, done: p.bio.trim().length >= 20, hint: "bio" },
     // Only skills from the list count, since the form drops the rest on save
     { points: 15, done: knownSkills(p.skills).length >= 3, hint: "skills" },
-    { points: 10, done: p.interests.length > 0, hint: "interest" },
+    { points: 5, done: p.interests.length > 0, hint: "interest" },
+    { points: 5, done: p.languages.length > 0, hint: "languages" },
+    { points: 5, done: p.hours_per_week !== "", hint: "hours" },
     { points: 10, done: p.github !== "" || p.linkedin !== "", hint: "links" },
     { points: 5, done: p.entries > 0, hint: "entry" },
   ] as const;

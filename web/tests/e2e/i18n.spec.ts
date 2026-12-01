@@ -13,7 +13,8 @@ type Who = "out" | "member" | "owner" | "new" | "admin" | "adminNoCode";
 const PAGES: Record<string, { path: string; as: Who }[]> = {
   "/": [{ path: "/", as: "out" }],
   "/login": [{ path: "/login", as: "out" }, { path: "/login?error=1", as: "out" }],
-  "/onboarding": [{ path: "/onboarding", as: "new" }, { path: "/onboarding?error=addName", as: "new" }],
+  "/onboarding": [{ path: "/onboarding", as: "new" }],
+  "/onboarding/done": [{ path: "/onboarding/done", as: "member" }],
   "/design": [{ path: "/design", as: "out" }],
   "/feed": [{ path: "/feed", as: "member" }],
   "/opportunities": [{ path: "/opportunities", as: "out" }, { path: "/opportunities", as: "member" }, { path: "/opportunities?country=AQ", as: "member" }],

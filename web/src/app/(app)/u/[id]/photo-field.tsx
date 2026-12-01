@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 
 // The avatar circle opens the file picker; a chosen image shows in place of the current one before saving
-export function PhotoField({ current }: { current: ReactNode }) {
+export function PhotoField({ current, onChange }: { current: ReactNode; onChange?: (preview: string) => void }) {
   const t = useTranslations("profile");
   const [preview, setPreview] = useState("");
 
@@ -28,7 +28,9 @@ export function PhotoField({ current }: { current: ReactNode }) {
         className="sr-only"
         onChange={(e) => {
           const file = e.target.files?.[0];
-          setPreview(file ? URL.createObjectURL(file) : "");
+          const url = file ? URL.createObjectURL(file) : "";
+          setPreview(url);
+          onChange?.(url);
         }}
       />
     </label>

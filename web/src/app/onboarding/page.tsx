@@ -1,44 +1,44 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
 import { knownSkills } from "@/lib/skills";
-import { knownGoals } from "@/lib/goals";
-import { knownLanguages } from "@/lib/languages";
+import { knownRoles } from "@/lib/roles";
+import { fetchGithubSkills, gradYears, isIntent, universityOptions } from "@/lib/onboarding";
 import { OnboardingFlow } from "./onboarding-flow";
-import { MonoLabel, Logo } from "@/components/ui";
-import { getTranslations } from "next-intl/server";
-import { isOnboardingError } from "@/lib/form-errors";
+import { OnboardingShell } from "./shell";
 
-// Outside the (app) group, so there's no nav. New Google accounts land here from /auth/callback.
+// Outside the (app) group, so there's no nav. New accounts land here from /auth/callback.
 export const instant = false;
 
-export default async function OnboardingPage(props: PageProps<"/onboarding">) {
-  const t = await getTranslations();
-  const { error } = await props.searchParams;
+export default async function OnboardingPage() {
   const { supabase, userId, isGuest } = await requireUser();
   if (isGuest) redirect("/opportunities");
-  const { data: p } = await supabase.from("profiles").select("name, university, graduation_year, skills, goals, languages").eq("id", userId).maybeSingle();
+  const [{ data: p }, { data: written }, { data: auth }] = await Promise.all([
+    supabase.from("profiles").select("name, university, graduation_year, skills, wanted_roles, intent, avatar_url").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select("university").neq("university", "").limit(1000),
+    supabase.auth.getUser(),
+  ]);
+  const github = auth.user?.identities?.find((i) => i.provider === "github")?.identity_data;
+  const login = typeof github?.user_name === "string" ? github.user_name : "";
+  const years = gradYears();
 
   return (
-    <>
-      <header className="border-b border-border">
-        <div className="mx-auto flex h-15 max-w-wide items-center gap-2 px-4 sm:px-12">
-          <Logo />
-          <MonoLabel tone="muted">{t("common.beta")}</MonoLabel>
-        </div>
-      </header>
-      {/* Room at the bottom on phones for the pinned buttons */}
-      <main className="mx-auto w-full max-w-form px-4 pt-8 pb-bar sm:pt-16 sm:pb-16">
-        <OnboardingFlow
-          // Email sign-ups (and providers without a display name) arrive with no name
-          needsName={!p?.name.trim()}
-          university={p?.university ?? ""}
-          graduationYear={p?.graduation_year ?? 0}
-          skills={knownSkills(p?.skills ?? [])}
-          goals={knownGoals(p?.goals ?? [])}
-          languages={knownLanguages(p?.languages ?? [])}
-          error={typeof error === "string" && isOnboardingError(error) ? t(`errors.${error}`) : undefined}
-        />
-      </main>
-    </>
+    <OnboardingShell>
+      <OnboardingFlow
+        start={{
+          intent: isIntent(p?.intent) ? p.intent : "",
+          // A GitHub account without a display name still has its username
+          name: p?.name.trim() || login,
+          avatarUrl: p?.avatar_url ?? "",
+          university: p?.university ?? "",
+          year: years.includes(p?.graduation_year) ? String(p?.graduation_year) : "",
+          role: knownRoles(p?.wanted_roles ?? [])[0] ?? "",
+          skills: knownSkills(p?.skills ?? []),
+        }}
+        universities={universityOptions((written ?? []).map((w) => w.university))}
+        years={years}
+        // Not awaited: the page doesn't wait for GitHub
+        github={login ? fetchGithubSkills(login) : Promise.resolve([])}
+      />
+    </OnboardingShell>
   );
 }
