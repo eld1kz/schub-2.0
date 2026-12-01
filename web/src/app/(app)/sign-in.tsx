@@ -11,7 +11,7 @@ export function SignInButton({ label, className = buttonClass() }: { label?: str
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const next = pathname + (search ? `?${search}` : "");
-  return <Link href={`/login?next=${encodeURIComponent(next)}`} className={className}>{label ?? t("signIn")}</Link>;
+  return <Link prefetch={false} href={`/login?next=${encodeURIComponent(next)}`} className={className}>{label ?? t("signIn")}</Link>;
 }
 
 // Shown in place of a form guests can't use

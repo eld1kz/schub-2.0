@@ -17,8 +17,8 @@ test("the story image is a 1080x1920 PNG for an open team, a full team and an ow
   for (const n of [1, 2, 5]) {
     const res = await request.get(`/teams/${team(n)}/story.png`);
     expect(await png(res), `team ${n}`).toMatchObject({ width: 1080, height: 1920 });
-    // About an hour: days left changes daily
-    expect(res.headers()["cache-control"]).toContain("max-age=3600");
+    // For the CDN; never past midnight, when days left changes (storyCacheControl)
+    expect(res.headers()["cache-control"]).toMatch(/s-maxage=\d+/);
   }
   const light = await png(await request.get(`/teams/${robotics}/story.png`));
   const dark = await png(await request.get(`/teams/${robotics}/story.png?theme=dark`));

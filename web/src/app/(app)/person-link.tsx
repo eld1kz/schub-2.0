@@ -41,7 +41,7 @@ export function PersonLink({ id, ...props }: Omit<ComponentProps<typeof Link>, "
   );
   return (
     <HoverCard card={card} onOpen={load}>
-      <Link href={`/u/${id}`} {...props} />
+      <Link prefetch={false} href={`/u/${id}`} {...props} />
     </HoverCard>
   );
 }

@@ -55,6 +55,10 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   return response;
 }
 
+// Static files and the share images need no session, so they skip the proxy. The images also must not: a refreshed
+// session's cookie on one would stop the CDN caching it. Named one by one, so no /admin address can slip past.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|apple-icon\\.png|icon-192\\.png|icon-512\\.png|manifest\\.webmanifest|robots\\.txt|teams/[^/]+/(?:og|story)\\.png).*)",
+  ],
 };

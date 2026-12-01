@@ -28,7 +28,7 @@ export function TeamRowSlots({ open, ...props }: { slots: Slot[]; size?: "sm" | 
     if (open.kind === "link") {
       const page = `/teams/${open.teamId}?role=${encodeURIComponent(role)}`;
       return (
-        <Link {...element} href={open.guest ? `/login?next=${encodeURIComponent(page)}` : page} aria-label={t("slotLink", { what: open.guest ? t("signInToAsk") : t("openSpotShort"), role: label(root, "roles", role) })}>
+        <Link prefetch={false} {...element} href={open.guest ? `/login?next=${encodeURIComponent(page)}` : page} aria-label={t("slotLink", { what: open.guest ? t("signInToAsk") : t("openSpotShort"), role: label(root, "roles", role) })}>
           {children}
         </Link>
       );

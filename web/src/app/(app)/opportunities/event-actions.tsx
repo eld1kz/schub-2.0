@@ -35,10 +35,10 @@ export function EventActions({ event, userId, isGuest, looking, entered, enterab
   // On the event's page, once you're looking, your note takes a line of its own above the buttons
   const note = !isGuest && looking && !compact;
   const find = isGuest ? (
-    <Link href={login(page)} className={buttonClass({ size: "sm" })}>{t("findTeam")}</Link>
+    <Link prefetch={false} href={login(page)} className={buttonClass({ size: "sm" })}>{t("findTeam")}</Link>
   ) : looking ? (
     compact && (
-      <Link href={`${page}#teams`} className="flex h-9 items-center gap-2 text-sm font-semibold hover:text-accent">
+      <Link prefetch={false} href={`${page}#teams`} className="flex h-9 items-center gap-2 text-sm font-semibold hover:text-accent">
         <span aria-hidden className="h-2 w-2 rounded-full bg-accent" />
         {t("youLooking")}
       </Link>
@@ -48,7 +48,7 @@ export function EventActions({ event, userId, isGuest, looking, entered, enterab
   );
 
   const enter = isGuest ? (
-    <Link href={login(page)} className={buttonClass({ variant: "secondary", size: "sm" })}>{t("enterYourTeam")}</Link>
+    <Link prefetch={false} href={login(page)} className={buttonClass({ variant: "secondary", size: "sm" })}>{t("enterYourTeam")}</Link>
   ) : enterable.length > 0 ? (
     <EditDialog title={t("enterTitle", { event: event.title })} trigger="action" label={t("enterYourTeam")} submit={t("enterSubmit")} done={t("entered")} save={enterTeam.bind(null, event.id)} tall>
       <EnterTeamFields teams={enterable} />
@@ -59,7 +59,7 @@ export function EventActions({ event, userId, isGuest, looking, entered, enterab
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
       <p className="text-base">
         <span className="text-ink2">{t("yourTeam")}</span>{" "}
-        <Link href={`/teams/${entered.teamId}`} className="font-semibold hover:text-accent">{entered.title}</Link>
+        <Link prefetch={false} href={`/teams/${entered.teamId}`} className="font-semibold hover:text-accent">{entered.title}</Link>
         {(compact || !entered.owner) && <> · <EntryStatusLabel status={entered.status} /></>}
       </p>
       {!compact && entered.owner && <EntryStatusControl entryId={entered.entryId} teamTitle={entered.title} event={event} status={entered.status} userId={userId} />}
@@ -76,7 +76,7 @@ export function EventActions({ event, userId, isGuest, looking, entered, enterab
       {!ended && (
         <div className="flex flex-wrap items-center gap-2">
           {find}
-          <Link href={isGuest ? login(create) : create} className={buttonClass({ variant: "secondary", size: "sm" })}>{t("createTeam")}</Link>
+          <Link prefetch={false} href={isGuest ? login(create) : create} className={buttonClass({ variant: "secondary", size: "sm" })}>{t("createTeam")}</Link>
           {!entered && enter}
         </div>
       )}

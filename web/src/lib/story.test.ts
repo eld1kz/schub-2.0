@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampLines, firstName, fitSize, mayShowPhoto, qrPath, storyLang, storyVersion, withArticle, wrap } from "./story";
+import { clampLines, firstName, fitSize, mayShowPhoto, qrPath, storyCacheControl, storyLang, storyVersion, withArticle, wrap } from "./story";
 import { eventLine, headline, previewDescription } from "./story-text";
 
 describe("withArticle", () => {
@@ -175,4 +175,16 @@ it("qrPath draws a square code with a border", () => {
   const { size, d } = qrPath("https://example.com/teams/1?ref=story");
   expect(size).toBeGreaterThanOrEqual(25);
   expect(d).toMatch(/^M\d+ \d+h1v1h-1z/);
+});
+
+describe("storyCacheControl", () => {
+  const noon = new Date("2026-12-01T12:00:00Z");
+  it("keeps a versioned image on the CDN for 6 hours, and others for one", () => {
+    expect(storyCacheControl({ versioned: true, photos: false }, noon)).toBe("public, max-age=3600, s-maxage=21600");
+    expect(storyCacheControl({ versioned: false, photos: false }, noon)).toBe("public, max-age=3600, s-maxage=3600");
+    expect(storyCacheControl({ versioned: true, photos: true }, noon)).toBe("public, max-age=3600, s-maxage=3600");
+  });
+  it("never keeps one past midnight UTC, when days left changes", () => {
+    expect(storyCacheControl({ versioned: true, photos: false }, new Date("2026-12-01T23:50:00Z"))).toBe("public, max-age=600, s-maxage=600");
+  });
 });

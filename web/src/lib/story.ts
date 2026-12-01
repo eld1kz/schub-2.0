@@ -120,6 +120,15 @@ export type StoryTheme = "light" | "dark";
 
 export const storyPath = (teamId: string, theme: StoryTheme, version: string) => `/teams/${teamId}/story.png?theme=${theme}&v=${version}`;
 
+// How long the share images are cached. The browser: about an hour. The CDN: longer for a versioned address
+// (storyVersion), whose changes get a new address, but never past midnight UTC, when "days left" changes. At most
+// 6 hours, since a hidden team's image stays that long; an hour with a member's photo, which they can take back.
+export function storyCacheControl({ versioned, photos }: { versioned: boolean; photos: boolean }, now = new Date()) {
+  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const cdn = Math.min(versioned && !photos ? 6 * 3600 : 3600, Math.ceil((midnight - now.getTime()) / 1000));
+  return `public, max-age=${Math.min(3600, cdn)}, s-maxage=${cdn}`;
+}
+
 // A QR code as one SVG path in a size x size box (border included), for the images and the share dialog
 export function qrPath(text: string) {
   const { size, data } = encode(text, { ecc: "M", border: 2 });

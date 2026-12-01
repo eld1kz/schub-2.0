@@ -341,7 +341,7 @@ export function ProfileView({ id, profile: p, canEdit, owner, action, contact, p
             <Section title={t("onSchub")} owner={canEdit}>
               <div className="flex flex-col text-sm sm:text-base">
                 {teams.map((team) => (
-                  <Link key={team.id} href={`/teams/${team.id}`} className="flex items-baseline justify-between gap-4 border-b border-border py-2 first:pt-0 hover:text-accent">
+                  <Link prefetch={false} key={team.id} href={`/teams/${team.id}`} className="flex items-baseline justify-between gap-4 border-b border-border py-2 first:pt-0 hover:text-accent">
                     <span>
                       <span className="font-medium">{team.title}</span>
                       {team.built && <span className="text-ink2"> {t("built", { title: team.built })}</span>}
@@ -350,7 +350,7 @@ export function ProfileView({ id, profile: p, canEdit, owner, action, contact, p
                   </Link>
                 ))}
                 {events.map((e) => (
-                  <Link key={e.id} href={`/opportunities/${e.id}`} className="flex items-baseline justify-between gap-4 border-b border-border py-2 first:pt-0 hover:text-accent">
+                  <Link prefetch={false} key={e.id} href={`/opportunities/${e.id}`} className="flex items-baseline justify-between gap-4 border-b border-border py-2 first:pt-0 hover:text-accent">
                     <span className="font-medium">{e.title}</span>
                     <span className="shrink-0 text-ink2">{t("lookingTeam")}</span>
                   </Link>
