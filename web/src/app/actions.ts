@@ -1200,6 +1200,8 @@ export async function respondToApplication(teamId: string, applicationId: string
   const { supabase } = await requireMember();
   if (status !== "accepted" && status !== "declined") return {};
   const { data, error } = await supabase.from("team_applications").update({ status }).eq("id", applicationId).eq("team_id", teamId).select("id");
+  // The database lets the owner decline someone already accepted, which takes them off the share images
+  if (status === "declined" && data?.length) await purgeTeamImages([teamId]);
   revalidatePath("/", "layout");
   return error || !data?.length ? { error: await say("answerApplicationFailed") } : {};
 }
