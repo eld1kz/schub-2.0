@@ -6,6 +6,7 @@ import { initials, photoUrl } from "@/lib/portfolio";
 import { currentEntry, entryColumns, openRoles, teamSlots, type Entry } from "@/lib/teams";
 import { hasEnded, today } from "@/lib/opportunities";
 import { clampLines, textWidth, firstName, fitSize, mayShowPhoto, qrPath, storyLang, type Lang, type StoryTheme } from "@/lib/story";
+import { LOCKUP_WIDTH, MARK_BARS, WORD, WORD_TRANSFORM } from "@/lib/logo";
 import { andMore, eventLine, headline, storyRole, storyWords } from "@/lib/story-text";
 
 // The shareable team images: a 1080x1920 story and a 1200x630 link preview. Satori draws them from
@@ -122,13 +123,11 @@ export async function loadStory(id: string): Promise<StoryData | null> {
   };
 }
 
+// The logo as an image, since the renderer has no currentColor
 function Wordmark({ c, size }: { c: Palette; size: number }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: size * 0.32, fontSize: size, fontWeight: 600, letterSpacing: -size * 0.03 }}>
-      <div style={{ width: size * 0.56, height: size * 0.56, borderRadius: size * 0.1, background: c.accent }} />
-      schub
-    </div>
-  );
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LOCKUP_WIDTH} 32"><g fill="none" stroke="${c.fg}"><path d="${MARK_BARS}" stroke-width="2.5"/><circle cx="16" cy="16" r="12" stroke-width="3.2"/></g><path d="${WORD}" transform="${WORD_TRANSFORM}" fill="${c.fg}"/></svg>`;
+  // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+  return <img src={`data:image/svg+xml,${encodeURIComponent(svg)}`} width={(size * LOCKUP_WIDTH) / 32} height={size} />;
 }
 
 // "IMAGINE CUP · 12 DAYS LEFT": the name gives way so the time left always fits on the line

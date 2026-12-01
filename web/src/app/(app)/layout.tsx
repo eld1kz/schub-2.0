@@ -12,7 +12,7 @@ import { SentryUser } from "./sentry-user";
 import { SaveTimezone } from "./save-timezone";
 import { Feedback } from "../feedback";
 import { LanguageSwitch } from "../language-switch";
-import { Avatar, SubmitButton, RowKeys, MonoLabel } from "@/components/ui";
+import { Avatar, SubmitButton, RowKeys, MonoLabel, Logo } from "@/components/ui";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
@@ -24,9 +24,8 @@ function Header({ counts = {}, profileHref = "/profile", account, feedback }: { 
       <header className="border-b border-border">
         <div className="mx-auto flex h-15 max-w-wide items-center gap-4 px-4 sm:gap-12 sm:px-12">
           <span className="flex items-center gap-2">
-            <Link href="/opportunities" className="flex items-center gap-2 text-xl font-bold tracking-tighter">
-              <span aria-hidden className="h-3 w-3 rounded-sm bg-accent" />
-              schub
+            <Link href="/opportunities">
+              <Logo />
             </Link>
             <MonoLabel tone="muted">{t("common.beta")}</MonoLabel>
           </span>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Pencil, Briefcase } from "lucide-react";
-import { Avatar, Button, ButtonLink, CheckRow, CheckChip, Chip, ChipList, CloseIcon, Combobox, ComboboxPanel, EmptyState, ErrorText, Field, FieldLabel, IconButton, Input, MonoLabel, PageHeader, PageSkeleton, Panel, Popover, Row, ScrollScene, Section, SectionTitle, Skeleton, Stage, StageHead, Switch, Tabs, Textarea, Timeline, TimelineEntry, ToastMessage, ToggleChip, type AvatarSize, type ButtonSize, type ButtonVariant, type ComboboxOption, Icon, RowKeys } from "@/components/ui";
+import { Avatar, Button, ButtonLink, CheckRow, CheckChip, Chip, ChipList, CloseIcon, Combobox, ComboboxPanel, EmptyState, ErrorText, Field, FieldLabel, IconButton, Input, MonoLabel, PageHeader, PageSkeleton, Panel, Popover, Row, ScrollScene, Section, SectionTitle, Skeleton, Stage, StageHead, Switch, Tabs, Textarea, Timeline, TimelineEntry, ToastMessage, ToggleChip, type AvatarSize, type ButtonSize, type ButtonVariant, type ComboboxOption, Icon, RowKeys, Logo } from "@/components/ui";
 import { LanguageSwitch } from "../language-switch";
 import { ModalDemo } from "./modal-demo";
 import { SlotsDemo } from "./slots-demo";
@@ -63,6 +63,10 @@ export function Sheet({ scheme }: { scheme: "light" | "dark" }) {
 
       <Section title="Team slots">
         <SlotsDemo />
+      </Section>
+
+      <Section title="Logo">
+        <Logo />
       </Section>
 
       <Section title="Color">

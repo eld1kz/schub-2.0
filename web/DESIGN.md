@@ -144,6 +144,7 @@ CSS transitions only, no animation library. Hover and press take 120ms or less, 
 
 | Component | Use it for |
 |---|---|
+| `Logo` | The one-colour mark and wordmark in the top bars, in the text's colour. Never recoloured |
 | `PageHeader` | The top of every page: title, a line about it, the page's action. `big` everywhere but admin, settings and forms: the `text-title` scale, rising in. `stack` for detail pages (the action goes under the title on phones), `ruled` for forms, `eyebrow` for a muted MonoLabel above |
 | `Section` | A titled section with the title in the label column (profile, team page, settings). `count`, `add` (+ Add under the title), `owner` + `edit` (the pencil), `beside` (a button next to the pencil, always showing), `quiet` for an empty one on your own page. `stacked` on list pages and in the room: the title across the top, the count as a mono label, more room |
 | `Panel` | The landing's product panel: a rounded box on `surface` with a mono `label`. One thing at a time (a countdown, a checklist), never around a list. `enter` 0 to 2 rises it in after the header |

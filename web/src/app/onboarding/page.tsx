@@ -4,7 +4,7 @@ import { knownSkills } from "@/lib/skills";
 import { knownGoals } from "@/lib/goals";
 import { knownLanguages } from "@/lib/languages";
 import { OnboardingFlow } from "./onboarding-flow";
-import { MonoLabel } from "@/components/ui";
+import { MonoLabel, Logo } from "@/components/ui";
 import { getTranslations } from "next-intl/server";
 import { isOnboardingError } from "@/lib/form-errors";
 
@@ -22,10 +22,7 @@ export default async function OnboardingPage(props: PageProps<"/onboarding">) {
     <>
       <header className="border-b border-border">
         <div className="mx-auto flex h-15 max-w-wide items-center gap-2 px-4 sm:px-12">
-          <span className="flex items-center gap-2 text-xl font-bold tracking-tighter">
-            <span aria-hidden className="h-3 w-3 rounded-sm bg-accent" />
-            schub
-          </span>
+          <Logo />
           <MonoLabel tone="muted">{t("common.beta")}</MonoLabel>
         </div>
       </header>
