@@ -37,7 +37,7 @@ test("onboarding asks for the languages you work in, optionally", async ({ conte
   await page.getByRole("button", { name: "Go", exact: true }).click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Finish" }).click();
-  await expect(page).toHaveURL(/\/opportunities$/);
+  await expect(page).toHaveURL(/\/people$/);
   const { data } = await service().from("profiles").select("languages").eq("id", userId).single();
   expect(data?.languages).toEqual(["Mongolian"]);
   await service().auth.admin.deleteUser(userId);

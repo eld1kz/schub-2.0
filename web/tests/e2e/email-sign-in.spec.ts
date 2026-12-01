@@ -64,7 +64,7 @@ test("after signing out, the method used last is marked and on top", async ({ co
   await expect(page.getByText("Last used")).toHaveCount(0);
   await send(page, "student04@schub.test");
   await page.goto(await signInLink("student04@schub.test", since));
-  await expect(page).toHaveURL(/\/opportunities$/);
+  await expect(page).toHaveURL(/\/people$/);
   // The cookie holds the method's name and nothing else
   expect((await context.cookies()).find((c) => c.name === "last_sign_in_method")?.value).toBe("email");
 

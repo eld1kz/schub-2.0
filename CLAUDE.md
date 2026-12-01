@@ -54,10 +54,11 @@ bodies, query strings, breadcrumbs and email addresses in messages. Source maps 
 web/src/
   proxy.ts                  refreshes the session; 404s /admin for non-admins (no-store, noindex); counts ?ref= visits
   app/
+    manifest.ts             "Add to Home Screen": the name and public/icon-192.png, icon-512.png
     actions.ts              ALL server actions (every DB write goes through here)
     layout.tsx              root layout, fonts
     globals.css             design tokens (DESIGN.md): colors (light-dark), type, spacing, radii, widths, named layouts
-    page.tsx                landing page for signed-out visitors; members go to /opportunities
+    page.tsx                landing page for signed-out visitors; members go to /people
     landing-hero.tsx, landing-story.tsx  its top; the four pinned scroll scenes (ui/ScrollScene), principles and
                             founder note; samples are inert and marked data-sample
     feedback.tsx            the "Feedback" button and modal (top bar; account menu on phones for members)
@@ -96,6 +97,7 @@ web/src/
       entry-status.tsx      a team's status in an event: the owner's select, everyone else's label
   components/ui/            the design system's components (DESIGN.md), imported from @/components/ui
   lib/
+    logo.ts                 the one-colour mark and wordmark paths, for ui/logo.tsx and the share images
     match.ts                matching score (the iOS DiscoverViewModel's, plus a shared-language adjustment)
     skills.ts               the fixed skill list and its groups
     roles.ts                the fixed team role list (wanted_roles, new teams' open roles) and role notes

@@ -15,6 +15,7 @@ export { HoverCard } from "./hover-card";
 export { CheckedForm, FieldError, FormErrors, useFormCheck } from "./form-check";
 export { Icon } from "./icon";
 export { Kbd } from "./kbd";
+export { Logo } from "./logo";
 export { LanguageSwitch } from "./language-switch";
 export { MonoLabel } from "./mono-label";
 export { PageHeader } from "./page-header";

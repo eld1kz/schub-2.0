@@ -441,7 +441,7 @@ export async function completeOnboarding(formData: FormData) {
     .eq("id", userId);
   if (error) redirect("/onboarding?error=saveRetry");
   revalidatePath("/", "layout");
-  redirect("/opportunities");
+  redirect("/people");
 }
 
 // `id` is null for a new project

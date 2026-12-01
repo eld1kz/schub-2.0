@@ -90,7 +90,21 @@ test("phones never scroll sideways", async ({ page }) => {
 test("members skip the landing page", async ({ context, page }) => {
   await signInAs(context, 1);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/opportunities$/);
+  await expect(page).toHaveURL(/\/people$/);
+});
+
+test("the top-bar logo goes to People for members and to the landing page for visitors", async ({ context, page }) => {
+  const logo = page.getByRole("banner").getByRole("link", { name: "Schub" });
+  await page.goto("/teams");
+  await logo.click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Find your team." })).toBeVisible();
+
+  await signInAs(context, 1);
+  await page.goto("/teams");
+  await expect(page.getByLabel("Account menu")).toBeVisible();
+  await logo.click();
+  await expect(page).toHaveURL(/\/people$/);
 });
 
 test("signing out goes to /login with the method used last marked", async ({ context, page }) => {
