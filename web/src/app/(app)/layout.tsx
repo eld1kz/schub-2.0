@@ -16,7 +16,7 @@ import { Avatar, SubmitButton, RowKeys, MonoLabel, Logo } from "@/components/ui"
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
-// `feedback`: the button beside the search. Members have it from sm up, and in the account menu on phones.
+// `feedback`: the button beside the search, for visitors; members have it in the account menu.
 function Header({ counts = {}, profileHref = "/profile", account, feedback }: { counts?: Record<string, number>; profileHref?: string; account?: ReactNode; feedback?: ReactNode }) {
   const t = useTranslations();
   return (
@@ -66,15 +66,15 @@ async function NavWithCounts() {
       <SaveTimezone userId={userId} />
       <Notifications items={(notifications.data ?? []) as Notification[]} unread={(unread.count ?? 0) > 0} />
       <AccountMenu avatar={<Avatar url={me.data?.avatar_url ?? ""} name={name} size="md" />}>
-        <Link href={`/u/${userId}`} className={menuItem}>{t("nav.yourProfile")}</Link>
-        <Link href="/settings" className={menuItem}>{t("nav.settings")}</Link>
+        <Link href={`/u/${userId}`} className={menuItem}>{t("nav.viewProfile")}</Link>
+        <Link prefetch={false} href="/settings" className={menuItem}>{t("nav.settings")}</Link>
+        <Feedback variant="bare" className={`${menuItem} w-full text-left`} />
         {access.data && access.data !== "none" && <Link href="/admin" className={menuItem}>{t("nav.admin")}</Link>}
-        <Feedback variant="bare" className={`${menuItem} w-full text-left sm:hidden`} />
         <form action={signOut} className="border-t border-border pt-1 mt-1"><SubmitButton variant="bare" className={`${menuItem} w-full text-left`}>{t("nav.signOut")}</SubmitButton></form>
       </AccountMenu>
     </span>
   );
-  return <Header counts={{ "/people": requests.count ?? 0, "/teams": teamsCount }} profileHref={`/u/${userId}`} account={account} feedback={<Feedback variant="quiet" size="sm" showFrom="sm" />} />;
+  return <Header counts={{ "/people": requests.count ?? 0, "/teams": teamsCount }} profileHref={`/u/${userId}`} account={account} />;
 }
 
 // A suspended member can still browse; the database refuses everything they try to write (supabase/admin.sql)

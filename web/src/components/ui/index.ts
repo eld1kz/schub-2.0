@@ -23,6 +23,7 @@ export { MonoLabel } from "./mono-label";
 export { PageHeader } from "./page-header";
 export { Popover } from "./popover";
 export { Pop } from "./pop";
+export { SideNav } from "./side-nav";
 export { Row, RowMark, linkedRowClass } from "./row";
 export { RowKeys } from "./row-keys";
 export { ScrollScene } from "./scroll-scene";

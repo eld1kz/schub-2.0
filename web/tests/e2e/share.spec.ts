@@ -178,7 +178,7 @@ test("the images show a photo only when the owner switched photos on and the mem
     expect(same(await images(), initials)).toEqual([true, true]);
 
     // With the member's own switch too, both images carry the photo, at a new address
-    await page.goto("/settings");
+    await page.goto("/settings/privacy");
     await expect(page.getByRole("checkbox", { name: "Allow my photo in share images" })).not.toBeChecked();
     await page.getByText("Allow my photo in share images").click();
     await expect.poll(async () => (await db.from("profiles").select("share_photo").eq("id", id(14)).single()).data?.share_photo).toBe(true);

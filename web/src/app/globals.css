@@ -7,6 +7,13 @@
 :root {
   color-scheme: light dark;
 }
+/* Settings → Preferences → Theme: <html data-theme> (app/layout.tsx) */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
 :root,
 .scheme-only-light,
 .scheme-only-dark {

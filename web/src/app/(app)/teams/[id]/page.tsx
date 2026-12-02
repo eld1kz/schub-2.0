@@ -114,7 +114,7 @@ const candidatePool = 200;
 async function inviteCandidates(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], team: Team, applications: Application[], connections: Set<string>) {
   const columns = "id, name, headline, avatar_url, skills, languages, wanted_roles, open_to_collaborate";
   const [open, connected] = await Promise.all([
-    supabase.from("profiles").select(columns).eq("open_to_collaborate", true).neq("name", "").is("hidden_at", null).order("updated_at", { ascending: false }).limit(candidatePool),
+    supabase.from("profiles").select(columns).eq("open_to_collaborate", true).neq("name", "").is("hidden_at", null).eq("discoverable", true).order("updated_at", { ascending: false }).limit(candidatePool),
     connections.size > 0 ? supabase.from("profiles").select(columns).in("id", [...connections]).is("hidden_at", null) : { data: [] },
   ]);
   const people = new Map([...(open.data ?? []), ...(connected.data ?? [])].map((p) => [p.id, p as Candidate]));
