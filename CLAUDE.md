@@ -91,7 +91,10 @@ web/src/
       people/               tabs: Discover (/people), Requests (/people/requests), Connections (/people/connections)
       u/[id]/               profile: view + in-place editing for the owner (?as=visitor previews)
       profile/              redirects to /u/<you>; holds skill-picker and completion score
-      settings/             your sign-in email and linked accounts, two-factor (TOTP), sign out, delete account
+      settings/             how your account works, one route per section (SideNav): account (sign-in email, linked accounts,
+                            private username, delete account), preferences (language, time zone, theme), notifications,
+                            privacy, security (two-factor). /settings is the list on phones and Account from sm up. Everything
+                            other people can see is edited on the profile instead
       admin/                Overview, Reports, Feedback, Imports (approve / edit / reject imported events), People, Events
                             (events/[id] is the edit page, the opportunity form in edit mode), Log; verify/ is the
                             "Enter your 6-digit code" screen. Every page calls
@@ -148,7 +151,7 @@ Migrations live in `web/supabase/` and are run by hand, in this order:
 `connections-list` → `auth` → `notifications` → `goals` → `experience-details` →
 `people-requests` → `opportunity-details` → `awards` → `length-limits` → `public-read` → `people-discover` →
 `notification-limits` → `participant-notes` → `display-name` →
-`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos` → `feedback` → `locale` → `attachments` → `onboarding`. `seed_opportunities.sql` and
+`own-images` → `team-contact` → `google-photos` → `account-photos` → `delete-account` → `open-to-team` → `languages` → `team-invites` → `shared-projects` → `team-entries` → `opportunity-engine` → `team-edit` → `admin` → `daily-caps` → `moderation` → `leaving` → `rejoin-block` → `team-room` → `team-ideas` → `team-ideas-room` → `build-again` → `build-again-daily` → `share-photos` → `feedback` → `locale` → `attachments` → `onboarding` → `settings`. `seed_opportunities.sql` and
 `fix_admin.sql` are one-off helpers. `seed.local.sql` is fake data for the local test database only; its dates are relative to today (`SEED_TODAY` pins today, as the screenshot tests do). New schema changes get a new file with a header
 saying what it does and what it runs after; show the SQL, the user runs it.
 
@@ -156,7 +159,11 @@ Tables:
 - `profiles` — name, headline, university, graduation_year, bio, skills[], interests[],
   looking_for[], goals[], open_to_collaborate (the "Open to a team" switch: a green ring on avatars),
   wanted_roles[] (from `lib/roles.ts`), languages[], hours_per_week, work_mode, city (`lib/languages.ts`),
-  intent (find / build / browse, onboarding's "What brings you here?"), avatar_url, share_photo ("Allow my photo in share images", off by default), github, linkedin, website, telegram, email, locale (interface language, not selectable), hidden_at (set only by an admin; row level security
+  intent (find / build / browse, onboarding's "What brings you here?"), avatar_url, share_photo ("Allow my photo in share images", off by default),
+  discoverable ("Show me in Discover and search", default on; public; /people, search, suggestions and matches filter on it, the
+  profile link still works), tag_policy ('connections' or 'nobody'; `accepts_tags()`), notification_mutes (groups `notify()`
+  skips: checkins, deadlines, teams, connections, confirmations), username (private, unique), timezone_manual (the browser's
+  `set_my_timezone` stops overwriting a chosen zone); the last four are not selectable: read `my_settings()` (`settings.sql`), github, linkedin, website, telegram, email, locale (interface language, not selectable), hidden_at (set only by an admin; row level security
   shows a hidden profile, and everything of theirs, only to them and admins; their accepted memberships stay
   readable, so the slot shows as taken with nobody in it; `moderation.sql`)
 - `experiences` — role, company, type, location, remote, start/end (1st of the month), description, skills[]

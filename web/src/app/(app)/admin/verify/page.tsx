@@ -27,7 +27,7 @@ export default async function AdminVerifyPage(props: PageProps<"/admin/verify">)
       ) : (
         <>
           <PageHeader title={t("setUpFirst")} description={t("setUpHint")} />
-          <ButtonLink href="/settings" className="w-fit">{t("goSettings")}</ButtonLink>
+          <ButtonLink href="/settings/security" className="w-fit">{t("goSettings")}</ButtonLink>
         </>
       )}
     </div>

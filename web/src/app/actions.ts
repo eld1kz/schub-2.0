@@ -26,6 +26,7 @@ import { ADMIN_REASON_MAX, REPORT_NOTE_MAX, REPORT_REASONS, isReportKind, target
 import { adminAccess, requireAdmin } from "@/lib/admin";
 import { FEEDBACK_MAX, isFeedbackType } from "@/lib/feedback";
 import { LOCALE_COOKIE, isLocale, localeCookie } from "@/i18n/locale";
+import { NOTIFICATION_GROUPS, THEME_COOKIE, USERNAME_PATTERN, isTheme } from "@/lib/settings";
 import { getTranslations } from "next-intl/server";
 import type { Messages } from "next-intl";
 import { dbError } from "@/lib/db-errors";
@@ -89,14 +90,14 @@ export type SearchResults = { people: { id: string; name: string }[]; teams: { i
 const containing = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 // Nav search: people by name, teams and listed events by title, up to 5 of each. Signed-out visitors can search too.
-// Nobody finds people or teams an admin hid (supabase/admin.sql).
+// Nobody finds people or teams an admin hid (supabase/admin.sql), or people who turned off "Show me in Discover and search".
 export async function searchGlobal(query: string): Promise<SearchResults> {
   const { supabase } = await requireUser();
   const q = query.trim().slice(0, 50);
   if (q.length < 2) return { people: [], teams: [], events: [] };
   const pattern = containing(q);
   const [people, teams, events] = await Promise.all([
-    supabase.from("profiles").select("id, name").ilike("name", pattern).is("hidden_at", null).order("name").limit(5),
+    supabase.from("profiles").select("id, name").ilike("name", pattern).is("hidden_at", null).eq("discoverable", true).order("name").limit(5),
     supabase.from("teams").select("id, title").ilike("title", pattern).is("hidden_at", null).order("created_at", { ascending: false }).limit(5),
     supabase.from("opportunities").select("id, title").eq("status", "live").eq("needs_review", false).ilike("title", pattern).order("created_at", { ascending: false }).limit(5),
   ]);
@@ -283,9 +284,63 @@ export async function setOpenToTeam(open: boolean) {
   await updateMyProfile({ open_to_collaborate: open === true });
 }
 
-// "Allow my photo in share images" in Settings (supabase/share-photos.sql)
+// "Allow my photo in share images" in Settings → Privacy (supabase/share-photos.sql)
 export async function setSharePhoto(allow: boolean) {
   return updateMyProfile({ share_photo: allow === true });
+}
+
+// "Show me in Discover and search" in Settings (supabase/settings.sql)
+export async function setDiscoverable(show: boolean) {
+  return updateMyProfile({ discoverable: show === true });
+}
+
+// "Let my connections and teammates tag me in awards": off means nobody (supabase/settings.sql)
+export async function setTagPolicy(allow: boolean): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const { error } = await supabase.rpc("set_my_tag_policy", { choice: allow === true ? "connections" : "nobody" });
+  return error ? { error: await say("saveFields") } : {};
+}
+
+// One switch in Settings → Notifications: a group is turned off by listing it in profiles.notification_mutes
+export async function setNotificationGroup(group: string, on: boolean): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  if (!(NOTIFICATION_GROUPS as readonly string[]).includes(group)) return { error: await say("saveFields") };
+  const { data } = await supabase.rpc("my_settings").maybeSingle<{ notification_mutes: string[] }>();
+  const off = new Set(data?.notification_mutes ?? []);
+  if (on) off.delete(group);
+  else off.add(group);
+  const { error } = await supabase.rpc("set_my_notification_mutes", { groups: [...off] });
+  return error ? { error: await say("saveFields") } : {};
+}
+
+export type UsernameState = SaveResult & { saved?: boolean };
+
+// Settings → Account: a private handle. A taken one fails with a unique violation.
+export async function saveUsername(_prev: UsernameState, formData: FormData): Promise<UsernameState> {
+  const { supabase } = await requireMember();
+  const handle = field(formData, "username").toLowerCase();
+  if (handle && !USERNAME_PATTERN.test(handle)) return { error: await say("usernameFormat") };
+  const { error } = await supabase.rpc("set_my_username", { handle });
+  if (error) return { error: await say(error.code === "23505" ? "usernameTaken" : "saveFields") };
+  revalidatePath("/settings", "layout");
+  return { saved: true };
+}
+
+// Settings → Preferences: a time zone of your own ("" goes back to following the browser)
+export async function saveTimezoneChoice(zone: string): Promise<SaveResult> {
+  const { supabase } = await requireMember();
+  const { error } = await supabase.rpc("set_my_timezone_choice", { zone: zone.trim().slice(0, 64) });
+  if (error) return { error: await say("timezoneUnknown") };
+  revalidatePath("/settings", "layout");
+  return {};
+}
+
+// Settings → Preferences: System, Light or Dark, kept in a cookie the root layout reads
+export async function setTheme(formData: FormData) {
+  const theme = formData.get("theme");
+  if (!isTheme(theme)) return;
+  (await cookies()).set(THEME_COOKIE, theme, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  revalidatePath("/", "layout");
 }
 
 export async function saveAbout(formData: FormData): Promise<SaveResult> {

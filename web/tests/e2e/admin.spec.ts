@@ -190,7 +190,7 @@ test("the admin rejects an import with a reason; it's gone and logged", async ({
 
 test("anyone can turn two-factor on in Settings with an authenticator app, and off again with a code", async ({ context, page }) => {
   await signUpNew(context, "Twofa Tester");
-  await page.goto("/settings");
+  await page.goto("/settings/security");
   await page.getByRole("button", { name: "Set up two-factor" }).click();
   await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
   const secret = (await page.getByTestId("totp-secret").textContent()) ?? "";
