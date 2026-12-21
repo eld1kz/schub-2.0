@@ -87,7 +87,7 @@ $$;
 revoke execute on function accepts_tags(uuid) from public, anon;
 grant execute on function accepts_tags(uuid) to authenticated;
 
--- As in notification-limits.sql, minus the people who turned tagging off
+-- As in moderation.sql (only people you can see), minus the people who turned tagging off
 create or replace function tag_candidates()
 returns table (id uuid) language sql stable security definer set search_path = public as $$
   with members as (
@@ -103,7 +103,7 @@ returns table (id uuid) language sql stable security definer set search_path = p
     from members m1 join members m2 on m1.team_id = m2.team_id
     where m1.user_id = auth.uid() and m2.user_id <> auth.uid()
   )
-  select everyone.id from everyone where accepts_tags(everyone.id);
+  select everyone.id from everyone where person_visible(everyone.id) and accepts_tags(everyone.id);
 $$;
 
 revoke execute on function tag_candidates() from public, anon;
