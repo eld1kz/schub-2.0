@@ -48,8 +48,9 @@ export default async function PeoplePage(props: PageProps<"/people">) {
     .select("id, name, headline, university, avatar_url, skills, interests, open_to_collaborate, wanted_roles, languages, hours_per_week, work_mode, city", { count: "exact" })
     .neq("name", "")
     .neq("id", userId)
-    // Hidden by an admin (supabase/admin.sql)
-    .is("hidden_at", null);
+    // Hidden by an admin (supabase/admin.sql), or not showing in Discover (Settings → Privacy, supabase/settings.sql)
+    .is("hidden_at", null)
+    .eq("discoverable", true);
   if (elsewhere.length > 0) query = query.not("id", "in", `(${elsewhere.join(",")})`);
   // Must have every selected skill
   if (selected.length > 0) query = query.contains("skills", selected);

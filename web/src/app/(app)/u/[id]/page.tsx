@@ -57,6 +57,7 @@ export default async function UserPage(props: PageProps<"/u/[id]">) {
       .neq("name", "")
       .eq("open_to_collaborate", true)
       .is("hidden_at", null)
+      .eq("discoverable", true)
       .neq("id", userId)
       .neq("id", id)
       .order("updated_at", { ascending: false })

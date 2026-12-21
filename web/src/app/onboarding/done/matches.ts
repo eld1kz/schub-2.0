@@ -26,7 +26,7 @@ export async function teamMatches(supabase: Client, userId: string, role: string
 export async function personMatches(supabase: Client, userId: string, me: Me, t: T) {
   const [{ data: people }, { data: links }] = await Promise.all([
     supabase.from("profiles").select("id, name, headline, university, avatar_url, skills, interests, languages, open_to_collaborate")
-      .neq("name", "").neq("id", userId).is("hidden_at", null)
+      .neq("name", "").neq("id", userId).is("hidden_at", null).eq("discoverable", true)
       .order("open_to_collaborate", { ascending: false }).order("updated_at", { ascending: false }).limit(60),
     supabase.from("connections").select("sender_id, receiver_id"),
   ]);

@@ -398,8 +398,8 @@
     "links": "Links",
     "linksEmpty": "Add GitHub, LinkedIn or a website so teams can see your work.",
     "contact": "Contact",
-    "contactEmpty": "Add Telegram or email. Only your connections see it.",
-    "onlyConnections": "Only visible to your connections",
+    "contactEmpty": "Add Telegram or email. Only your connections and teammates see it.",
+    "onlyConnections": "Only your connections and teammates see this",
     "noContact": "No contact details added yet.",
     "connections": "Connections",
     "seeAll": "See all",
@@ -638,7 +638,8 @@
     "suspendedBody": "You can still look around, but you can't post, edit, connect or apply. Reason: {reason}",
     "finishTitle": "Finish your profile.",
     "finishBody": "Add your name and skills so people can find you and you get matched.",
-    "browse": "Browse"
+    "browse": "Browse",
+    "viewProfile": "View profile"
   },
   "search": {
     "jump": "Search or jump to",
@@ -1016,7 +1017,7 @@
     "website": "Website",
     "editContact": "Edit contact",
     "addContact": "Add contact",
-    "onlyConnections": "Only visible to your connections",
+    "onlyConnections": "Only your connections and teammates see this",
     "contact": "Contact",
     "telegram": "Telegram username",
     "username": "username",
@@ -1144,7 +1145,6 @@
   "settings": {
     "signInToSee": "Sign in to see your account settings.",
     "title": "Settings",
-    "account": "Account",
     "none": "None",
     "linked": "Linked",
     "notLinked": "Not linked",
@@ -1173,7 +1173,47 @@
     "turnOffSummary": "Turn off two-factor",
     "currentCode": "Enter a current code to turn it off",
     "turnOff": "Turn off",
-    "code": "6-digit code"
+    "code": "6-digit code",
+    "eyebrow": "Your account",
+    "description": "How your account works: sign-in, language, notifications and privacy. What other people see is on your profile.",
+    "back": "‹ Settings",
+    "sections": {
+      "account": "Account",
+      "preferences": "Preferences",
+      "notifications": "Notifications",
+      "privacy": "Privacy",
+      "security": "Security"
+    },
+    "signIn": "Sign-in",
+    "username": "Username",
+    "usernameHint": "3 to 20 letters, digits or underscores. Only you see it.",
+    "save": "Save",
+    "saved": "Saved.",
+    "saveFailed": "Couldn't save. Try again.",
+    "timezone": "Time zone",
+    "timezoneAuto": "Following your browser. Check-in reminders and dates use it.",
+    "timezoneChosen": "You chose this time zone. Check-in reminders and dates use it.",
+    "timezoneFollow": "Follow my browser instead",
+    "theme": "Theme",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "discover": "Discover and search",
+    "showInDiscover": "Show me in Discover and search",
+    "discoverHint": "With this off, people can't find you in Discover, search or suggestions. Your profile link, teams and connections still work.",
+    "tagging": "Awards",
+    "allowTags": "Let my connections and teammates tag me in awards",
+    "tagHint": "With this off, nobody can tag you. Tags you already confirmed stay.",
+    "notificationsHint": "Turn off what you don't want to be told about.",
+    "notificationGroups": {
+      "checkins": "Check-in reminders",
+      "deadlines": "Deadline reminders",
+      "teams": "Team applications and invites",
+      "connections": "Connection requests",
+      "confirmations": "Award and project confirmations"
+    }
   },
   "admin": {
     "title": "Admin",
@@ -1449,7 +1489,10 @@
     "fileWrong": "Only PDF, PNG, JPG and WebP files can be attached.",
     "storageFull": "You can store up to 50 MB of files. Delete some to make room.",
     "attachFailed": "Couldn't attach it. Try again.",
-    "attachRemoveFailed": "Couldn't remove it. Try again."
+    "attachRemoveFailed": "Couldn't remove it. Try again.",
+    "usernameFormat": "Use 3 to 20 lowercase letters, digits or underscores.",
+    "usernameTaken": "That username is taken.",
+    "timezoneUnknown": "That isn't a time zone. Pick one from the list."
   },
   "dbErrors": {
     "opportunityCap": "You can add up to 5 opportunities a day. Try again tomorrow.",

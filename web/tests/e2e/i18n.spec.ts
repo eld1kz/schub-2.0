@@ -25,6 +25,11 @@ const PAGES: Record<string, { path: string; as: Who }[]> = {
   "/people/connections": [{ path: "/people/connections", as: "member" }],
   "/profile": [{ path: "/profile", as: "out" }],
   "/settings": [{ path: "/settings", as: "member" }, { path: "/settings", as: "out" }],
+  "/settings/account": [{ path: "/settings/account", as: "member" }, { path: "/settings/account", as: "out" }],
+  "/settings/preferences": [{ path: "/settings/preferences", as: "member" }, { path: "/settings/preferences", as: "out" }],
+  "/settings/notifications": [{ path: "/settings/notifications", as: "member" }, { path: "/settings/notifications", as: "out" }],
+  "/settings/privacy": [{ path: "/settings/privacy", as: "member" }, { path: "/settings/privacy", as: "out" }],
+  "/settings/security": [{ path: "/settings/security", as: "member" }, { path: "/settings/security", as: "out" }],
   "/teams": [{ path: "/teams", as: "out" }, { path: "/teams", as: "member" }],
   "/teams/mine": [{ path: "/teams/mine", as: "member" }, { path: "/teams/mine", as: "owner" }],
   "/teams/new": [{ path: "/teams/new", as: "member" }, { path: "/teams/new?error=pickRole", as: "member" }],
@@ -106,7 +111,7 @@ test("the first visit follows the browser's language, and the switch is remember
   await expect(first.locator("html")).toHaveAttribute("lang", "ru");
 
   await signInAs(russian, 3);
-  await first.goto("/settings");
+  await first.goto("/settings/preferences");
   await first.getByRole("main").getByRole("button", { name: "en" }).first().click();
   await expect(first.locator("html")).toHaveAttribute("lang", "en");
   await first.reload();
